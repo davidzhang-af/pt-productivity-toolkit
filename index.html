@@ -57,6 +57,7 @@ input{width:100%;padding:11px;font:inherit;font-size:1rem;border:1px solid var(-
 .timer.running .clock{color:var(--accent)}
 .entry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
 .empty{color:var(--muted);font-size:.95rem;padding:10px 0}
+.good{color:var(--accent);font-weight:650}
 .ref{font-size:.85rem;color:var(--muted);margin-top:14px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.92rem;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
@@ -135,7 +136,12 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <div><b id="statMin">0</b><span>Total minutes</span></div>
 <div><b id="statUnits">0</b><span>Total units</span></div>
 <div><b id="statWeek">0</b><span>Last 7 days (min)</span></div>
+<div><b id="statProd">n/a</b><span>Productivity</span></div>
 </div>
+<div class="row" style="margin-top:12px">
+<div><label for="goal">Productivity goal (%)</label><input id="goal" type="number" min="1" max="200" inputmode="numeric"></div>
+</div>
+<div class="note" style="margin-top:6px">Productivity is billable time divided by paid time (start to end, minus unpaid lunch). Days need a start and end time to show a percentage.</div>
 <div id="logList"></div>
 <div class="note" style="margin-top:10px">Units are calculated for each day separately.</div>
 </section>
@@ -324,27 +330,44 @@ $('addTimer').addEventListener('click', () => {
 });
 
 /* Daily log */
+function paidOf(e){
+  if (typeof e.paid === 'number') return e.paid;
+  const span = spanMinutes(e.start, e.end);
+  return span === null ? null : Math.max(0, span - (Number(S.settings.lunch) || 0));
+}
+function pctOf(e){
+  const p = paidOf(e);
+  return p ? Math.round(e.minutes / p * 100) : null;
+}
 function renderLog(){
   const list = $('logList');
   list.textContent = '';
   S.log.sort((a, b) => b.date.localeCompare(a.date));
-  let total = 0, units = 0, week = 0;
+  const goal = Number(S.settings.goal) || 85;
+  let total = 0, units = 0, week = 0, billPaid = 0, paidSum = 0;
   const weekAgo = todayISO(new Date(Date.now() - 6 * 86400000));
   S.log.forEach(e => {
     total += e.minutes;
     units += unitsFor(e.minutes);
     if (e.date >= weekAgo) week += e.minutes;
+    const p = paidOf(e);
+    if (p) { billPaid += e.minutes; paidSum += p; }
   });
   $('statMin').textContent = total;
   $('statUnits').textContent = units;
   $('statWeek').textContent = week;
-  if (!S.log.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No days logged yet.'; list.append(e); return; }
+  const prod = paidSum ? Math.round(billPaid / paidSum * 100) : null;
+  $('statProd').textContent = prod === null ? 'n/a' : prod + '%';
+  $('statProd').className = prod !== null && prod >= goal ? 'good' : '';
+  if (!S.log.length) { const x = document.createElement('div'); x.className = 'empty'; x.textContent = 'No days logged yet.'; list.append(x); return; }
   S.log.forEach(e => {
     const row = document.createElement('div');
     row.className = 'entry';
     const left = document.createElement('span');
     const when = e.start ? fmtT(e.start) + (e.end ? ' to ' + fmtT(e.end) : '') + ', ' : '';
-    left.textContent = e.date + ': ' + when + e.minutes + ' min, ' + unitsFor(e.minutes) + ' units';
+    const pct = pctOf(e);
+    left.textContent = e.date + ': ' + when + e.minutes + ' min, ' + unitsFor(e.minutes) + ' units' + (pct === null ? '' : ', ' + pct + '%');
+    if (pct !== null && pct >= goal) left.className = 'good';
     row.append(left, btn('Delete', () => {
       const i = S.log.indexOf(e);
       if (i >= 0) S.log.splice(i, 1);
@@ -373,19 +396,24 @@ $('saveLog').addEventListener('click', () => {
   const end = $('logEnd').value;
   const hasDur = $('logDur-h').value !== '' || $('logDur-m').value !== '';
   if (!date) { toast('Enter a date'); return; }
+  const span = spanMinutes(start, end);
+  const paid = span === null ? null : Math.max(0, span - (Number(S.settings.lunch) || 0));
   let minutes;
   if (hasDur) {
     minutes = readDur('logDur');
   } else {
-    const span = spanMinutes(start, end);
-    if (span === null) { toast('Enter billable minutes, or a start and end time'); return; }
-    minutes = Math.max(0, span - (Number(S.settings.lunch) || 0));
+    if (paid === null) { toast('Enter billable time, or a start and end time'); return; }
+    minutes = paid;
   }
-  S.log.push({ date, minutes, start: start || '', end: end || '' });
+  S.log.push({ date, minutes, start: start || '', end: end || '', paid });
   writeDur('logDur', 0);
   $('logEnd').value = '';
   save(); renderLog();
   toast('Day saved');
+});
+$('goal').addEventListener('input', () => {
+  S.settings.goal = $('goal').value;
+  save(); renderLog();
 });
 
 /* Data: export, import, erase */
@@ -432,6 +460,7 @@ DUR_IDS.forEach(id => writeDur(id, S.settings[id]));
   updateClock();
   updateUnits();
   renderTimers();
+  $('goal').value = S.settings.goal || 85;
   renderLog();
   showTab(S.tab && $(S.tab) ? S.tab : 'pClock');
 }
