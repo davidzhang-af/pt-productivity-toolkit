@@ -88,6 +88,10 @@ small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);min-height:64px}
 .row span{min-width:0;overflow-wrap:anywhere}
 #visits .row:first-child,#logVisits .row:first-child{margin-top:12px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.acts .btn:first-child{grid-column:1/-1}
+.pair{display:flex;gap:8px;flex:none}
+.pair input[type=number]{width:84px;min-height:44px}
 </style>
 </head>
 <body>
@@ -99,6 +103,7 @@ small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 
 <main>
 <section class="panel on" id="pToday">
+<div class="card" id="openDay" hidden><p id="openDayMsg"></p><div class="actions"><button class="btn small" id="openDayBtn" type="button">Add end time</button></div></div>
 <div class="card">
 <h2 id="todayTitle">Clock out by</h2>
 <div class="big" id="clockOut"></div>
@@ -113,13 +118,15 @@ small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 <button class="btn ghost" id="goalUp" type="button" aria-label="Raise target by 1 percent">+</button>
 </div>
 </div>
-<button class="btn ghost wide" id="editToday" type="button">Edit today</button>
+<div class="actions" id="overActs"><button class="btn ghost" id="reopen" type="button">Reopen day</button><button class="btn ghost" id="editToday" type="button">Edit details</button></div>
 </div>
 
-<div class="card">
+<div class="card" id="visitCard">
 <button class="btn go" id="startVisit" type="button">Start visit</button>
+<p id="twoNote" class="note" style="margin-top:12px" hidden></p>
 <div id="timers"></div>
 <div id="visits"></div>
+<button class="btn ghost small wide" id="allVisits" type="button" hidden style="margin-top:8px"></button>
 <details id="handBox"><summary>Add a visit without a timer</summary>
 <form id="handForm">
 <div data-dur="timed" data-label="Timed minutes"></div>
@@ -203,11 +210,11 @@ small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 </div></nav>
 
 <script>
-const VERSION = '3.1';
+const VERSION = '3.2';
 const KEY = 'pt-toolkit-v2';            // unchanged so existing data loads
 const OLD_LOG_KEY = 'pt-productivity-log-v1';
 const DEFAULTS = {
-  theme: 'system', tab: 'pToday', nextId: 1, lastBackup: '',
+  theme: 'system', tab: 'pToday', nextId: 1, lastBackup: '', setup: false,
   settings: { start: '08:00', billable: 420, lunch: 30, concurrent: 0, timed: 0, goal: 85, leave: '' },
   log: [], timers: []
 };
@@ -251,6 +258,7 @@ function clean(raw){                    // accepts any earlier version or a back
   const r = raw.settings || {};
   if (['system', 'light', 'dark'].includes(raw.theme)) s.theme = raw.theme;
   s.tab = raw.tab === 'pData' ? 'pMore' : ['pLog', 'pMore'].includes(raw.tab) ? raw.tab : 'pToday';
+  s.setup = raw.setup !== false;
   s.lastBackup = isDate(raw.lastBackup) ? raw.lastBackup : '';
   if (isTime(r.start)) s.settings.start = r.start;
   if (isTime(r.leave)) s.settings.leave = r.leave;
@@ -279,7 +287,8 @@ function load(){
   try {
     const cur = localStorage.getItem(KEY);
     if (cur) return clean(JSON.parse(cur));
-    return clean({ log: JSON.parse(localStorage.getItem(OLD_LOG_KEY) || '[]') });
+    const old = JSON.parse(localStorage.getItem(OLD_LOG_KEY) || '[]');
+    return clean({ log: old, setup: old.length > 0 });
   } catch (e) { return clone(DEFAULTS); }
 }
 function save(){
@@ -368,7 +377,8 @@ function renderToday(){
   $('goal').value = c.goal;
   $('goalOut').textContent = c.goal + '%';
   $('goalField').hidden = over;
-  $('editToday').hidden = !over;
+  $('overActs').hidden = $('startVisit').hidden = $('handBox').hidden = false;
+  if (over) $('startVisit').hidden = $('handBox').hidden = true; else $('overActs').hidden = true;
   $('finish').hidden = over;
   $('todayTitle').textContent = over ? 'Day finished' : 'Clock out by';
   if (over) {
@@ -380,6 +390,7 @@ function renderToday(){
       : r.limited ? 'Hands on time takes ' + hm(r.handsOn) + ', so ' + c.goal + '% is not reachable. This is the earliest you could finish.'
       : 'Leaves ' + hm(r.paid - r.handsOn) + ' for notes and other nonbillable time' + (r.next ? '. Ends the next day.' : '.');
   }
+  if (!S.setup && !over) $('clockNote').textContent = 'This is an example. Enter your own times under My shift.';
   const plan = c.billable, share = plan ? Math.min(100, Math.round(done / plan * 100)) : 0;
   $('bar').hidden = over || !plan;
   $('bar').firstElementChild.style.width = share + '%';
@@ -387,26 +398,43 @@ function renderToday(){
   $('progress').textContent = (over || !plan ? hm(done) + ' billable' : done >= plan ? hm(done) + ' billable, plan met' : hm(done) + ' of ' + hm(plan) + ' billable') + (e && e.units ? ', ' + plural(e.units, 'unit') : '');
   $('shiftSum').textContent = (c.start ? clockText(c.start) + ' start' : 'No start time') + ', ' + hm(c.billable) + ' planned, ' + (c.lunch ? hm(c.lunch) + ' lunch' : 'no lunch');
   renderLeave(r ? r.bill : c.billable);
-  listVisits($('visits'), e);
+  const n = e ? e.visits.length : 0;
+  listVisits($('visits'), e, change, showAll ? 0 : 3);
+  $('visitCard').hidden = over && !n && !S.timers.length;
+  $('allVisits').hidden = n <= 3;
+  $('allVisits').textContent = showAll ? 'Show fewer visits' : 'Show all ' + n + ' visits';
+  const late = S.log.find(x => x.date < workDay() && x.date >= isoDay(-7) && x.visits.length && !x.end);
+  $('openDay').hidden = !late;
+  if (late) $('openDayMsg').textContent = dateText(late.date) + ' was never finished.';
 }
-function deleteVisit(e, i){
-  const v = e.visits[i];
-  change(() => {
-    e.visits.splice(i, 1);
-    e.minutes = Math.max(0, e.minutes - v.minutes);
-    e.units = Math.max(0, e.units - unitsFor(v.minutes));
-    if (!e.minutes && !e.visits.length && !e.end) S.log.splice(S.log.indexOf(e), 1);
-  }, v.label + ' deleted');
+let showAll = false, editVisit = null;
+function setVisit(e, v, minutes){         // 0 removes it
+  e.minutes = Math.max(0, e.minutes - v.minutes + minutes);
+  e.units = Math.max(0, e.units - unitsFor(v.minutes) + unitsFor(minutes));
+  if (minutes) v.minutes = minutes; else e.visits.splice(e.visits.indexOf(v), 1);
+  if (!e.minutes && !e.visits.length && !e.end) S.log.splice(S.log.indexOf(e), 1);
 }
-function listVisits(box, e, after){
+function listVisits(box, e, run, limit){
   box.textContent = '';
-  (e ? e.visits : []).forEach((v, i) => {
-    const row = el('div', 'row'), name = el('span', '', v.label);
+  const all = (e ? e.visits : []).slice().reverse();
+  (limit ? all.slice(0, limit) : all).forEach(v => {
+    const row = el('div', 'row'), name = el('span', '', v.label), acts = el('div', 'pair');
     name.append(el('small', '', v.minutes + ' min, ' + plural(unitsFor(v.minutes), 'unit')));
-    row.append(name, button('Delete', 'danger small', () => after ? after(i) : deleteVisit(e, i), 'Delete ' + v.label));
+    if (editVisit === v) {
+      const inp = el('input');
+      inp.type = 'number'; inp.min = 1; inp.inputMode = 'numeric'; inp.value = v.minutes; inp.setAttribute('aria-label', v.label + ' minutes');
+      const ok = () => { const m = int(inp.value); if (!m) { toast('Enter the minutes, or use Delete'); return; } editVisit = null; run(() => setVisit(e, v, m), v.label + ' changed to ' + m + ' min'); };
+      inp.addEventListener('keydown', k => { if (k.key === 'Enter') ok(); });
+      acts.append(inp, button('Save', 'small', ok, 'Save ' + v.label));
+      setTimeout(() => { inp.focus(); inp.select(); });
+    } else acts.append(
+      button('Edit', 'ghost small', () => { editVisit = v; listVisits(box, e, run, limit); }, 'Edit ' + v.label),
+      button('Delete', 'danger small', () => run(() => setVisit(e, v, 0), v.label + ' deleted'), 'Delete ' + v.label));
+    row.append(name, acts);
     box.append(row);
   });
 }
+$('allVisits').addEventListener('click', () => { showAll = !showAll; renderToday(); });
 function renderLeave(bill){
   const c = S.settings, out = $('leaveOut'), span = spanMinutes(c.start, c.leave);
   out.className = '';
@@ -422,7 +450,7 @@ $('goal').addEventListener('input', () => setGoal($('goal').value));
 $('goalDown').addEventListener('click', () => setGoal(S.settings.goal - 1));
 $('goalUp').addEventListener('click', () => setGoal(S.settings.goal + 1));
 function setShift(k, v){                // start and lunch are typed once and shared with today's record
-  S.settings[k] = v;
+  S.settings[k] = v; S.setup = true;
   const e = current();
   if (e && !e.end && (k === 'start' || k === 'lunch')) e[k] = v;
   save(); renderToday(); renderLog();
@@ -458,7 +486,7 @@ $('handForm').addEventListener('submit', ev => {
 });
 const elapsed = t => t.elapsed + (t.running ? Math.max(0, Date.now() - t.startedAt) : 0);
 function stopwatch(ms){ const s = Math.floor(ms / 1000), p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60); }
-const timerInfo = t => plural(unitsFor(elapsed(t) / 60000), 'unit');
+const timerInfo = t => plural(unitsFor(elapsed(t) / 60000), 'unit') + (t.running && elapsed(t) >= 7200000 ? '. Over 2 hours, still going?' : '');
 function change(fn, msg){ const before = JSON.stringify(S); const m = fn(); save(); renderAll(); if (msg || m) toast(msg || m, before); }
 const openTimers = new Set();
 function finishTimer(t){
@@ -467,10 +495,12 @@ function finishTimer(t){
   return m ? addVisit(m, t.label) : t.label + ' was under 1 minute, so it was not added';
 }
 function renderTimers(){
-  const box = $('timers');
+  const box = $('timers'), going = S.timers.filter(t => t.running).length;
   box.textContent = '';
+  $('twoNote').hidden = going < 2;
+  $('twoNote').textContent = going + ' timers are running. Each one counts in full, so pause any you are not using.';
   S.timers.forEach(t => {
-    const row = el('div', 'item' + (t.running ? ' running' : '')), top = el('div', 'top'), clk = el('span', 'clock', stopwatch(elapsed(t))), name = el('strong', '', t.label), info = el('small', '', timerInfo(t)), act = el('div', 'actions');
+    const row = el('div', 'item' + (t.running ? ' running' : '')), top = el('div', 'top'), clk = el('span', 'clock', stopwatch(elapsed(t))), name = el('strong', '', t.label), info = el('small', '', timerInfo(t)), act = el('div', 'acts');
     clk.dataset.clock = info.dataset.info = t.id;
     name.append(info); top.append(name, clk);
     act.append(
@@ -518,6 +548,7 @@ $('finish').addEventListener('click', () => {
     return 'Day saved to your log';
   });
 });
+$('reopen').addEventListener('click', () => change(() => { current().end = ''; }, 'Day reopened. Keep adding visits'));
 $('editToday').addEventListener('click', () => { const e = current(); openDay(e.date, e); showTab('pLog'); });
 
 /* ---------- Daily log ---------- */
@@ -528,9 +559,9 @@ function openDay(date, entry){
   $('logEnd').value = editing ? editing.end : '';
   writeDur('logLunch', editing ? editing.lunch : S.settings.lunch);
   writeDur('logBill', editing ? editing.minutes : 0);
-  listVisits($('logVisits'), editing, i => {
+  listVisits($('logVisits'), editing, (fn, msg) => {
     const e = editing, keep = ['logStart', 'logEnd'].map(k => $(k).value), lunch = readDur('logLunch');
-    deleteVisit(e, i);
+    change(fn, msg);
     if (!S.log.includes(e)) return;
     openDay(e.date, e);
     $('logStart').value = keep[0]; $('logEnd').value = keep[1]; writeDur('logLunch', lunch); preview();
@@ -549,6 +580,7 @@ function preview(){
   else { p.textContent = pct + '% productivity on ' + hm(paidOf(e)) + ' paid.'; if (pct >= S.settings.goal) p.className = 'good'; }
 }
 function closeForm(){ editing = null; $('logForm').hidden = true; $('addDay').hidden = false; }
+$('openDayBtn').addEventListener('click', () => { const l = S.log.find(x => x.date < workDay() && x.date >= isoDay(-7) && x.visits.length && !x.end); openDay(l.date, l); showTab('pLog'); $('logEnd').focus(); });
 $('addDay').addEventListener('click', () => openDay(isoDay(-1)));
 $('cancelLog').addEventListener('click', closeForm);
 $('logDate').addEventListener('change', () => { if ($('logDate').value) openDay($('logDate').value); });
@@ -659,6 +691,7 @@ document.addEventListener('visibilitychange', () => {   // app left open overnig
 });
 $('ver').textContent = VERSION;
 renderAll();
+$('shiftBox').open = !S.setup;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 </script>
