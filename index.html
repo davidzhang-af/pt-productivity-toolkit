@@ -85,9 +85,9 @@ nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
 #shiftBox[open],#handBox[open]{padding-bottom:10px}
 small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 #timers .item:first-child{border-top:0;padding-top:16px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);min-height:52px}
-#visits .row:first-child{margin-top:12px}
-.x{background:none;border:0;color:var(--muted);font:inherit;min-width:44px;min-height:44px;margin-right:-12px;font-size:1.4rem;cursor:pointer}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);min-height:64px}
+.row span{min-width:0;overflow-wrap:anywhere}
+#visits .row:first-child,#logVisits .row:first-child{margin-top:12px}
 </style>
 </head>
 <body>
@@ -159,6 +159,7 @@ small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 </div>
 <div data-dur="logLunch" data-label="Unpaid lunch"></div>
 <div data-dur="logBill" data-label="Billable time"></div>
+<div id="logVisits"></div>
 <p id="logPreview" class="note" style="margin-top:12px" aria-live="polite"></p>
 <button class="btn wide" id="saveLog" type="button">Save day</button>
 <button class="btn ghost wide" id="cancelLog" type="button" style="margin-top:8px">Cancel</button>
@@ -202,7 +203,7 @@ small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 </div></nav>
 
 <script>
-const VERSION = '3.0';
+const VERSION = '3.1';
 const KEY = 'pt-toolkit-v2';            // unchanged so existing data loads
 const OLD_LOG_KEY = 'pt-productivity-log-v1';
 const DEFAULTS = {
@@ -386,19 +387,23 @@ function renderToday(){
   $('progress').textContent = (over || !plan ? hm(done) + ' billable' : done >= plan ? hm(done) + ' billable, plan met' : hm(done) + ' of ' + hm(plan) + ' billable') + (e && e.units ? ', ' + plural(e.units, 'unit') : '');
   $('shiftSum').textContent = (c.start ? clockText(c.start) + ' start' : 'No start time') + ', ' + hm(c.billable) + ' planned, ' + (c.lunch ? hm(c.lunch) + ' lunch' : 'no lunch');
   renderLeave(r ? r.bill : c.billable);
-  const box = $('visits');
+  listVisits($('visits'), e);
+}
+function deleteVisit(e, i){
+  const v = e.visits[i];
+  change(() => {
+    e.visits.splice(i, 1);
+    e.minutes = Math.max(0, e.minutes - v.minutes);
+    e.units = Math.max(0, e.units - unitsFor(v.minutes));
+    if (!e.minutes && !e.visits.length && !e.end) S.log.splice(S.log.indexOf(e), 1);
+  }, v.label + ' deleted');
+}
+function listVisits(box, e, after){
   box.textContent = '';
   (e ? e.visits : []).forEach((v, i) => {
-    const row = el('div', 'row');
-    const x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + v.label);
-    x.addEventListener('click', () => change(() => {
-      e.visits.splice(i, 1);
-      e.minutes = Math.max(0, e.minutes - v.minutes);
-      e.units = Math.max(0, e.units - unitsFor(v.minutes));
-      if (!e.minutes && !e.visits.length && !e.end) S.log.splice(S.log.indexOf(e), 1);
-    }, v.label + ' removed'));
-    row.append(el('span', '', v.label), el('span', 'note', v.minutes + ' min, ' + plural(unitsFor(v.minutes), 'unit')), x);
-    row.children[1].style.marginLeft = 'auto';
+    const row = el('div', 'row'), name = el('span', '', v.label);
+    name.append(el('small', '', v.minutes + ' min, ' + plural(unitsFor(v.minutes), 'unit')));
+    row.append(name, button('Delete', 'danger small', () => after ? after(i) : deleteVisit(e, i), 'Delete ' + v.label));
     box.append(row);
   });
 }
@@ -471,7 +476,8 @@ function renderTimers(){
     act.append(
       button('Finish visit', 'small', () => change(() => finishTimer(t)), 'Finish ' + t.label),
       button(t.running ? 'Pause' : 'Resume', 'ghost small', () => change(() => { if (t.running) { t.elapsed = elapsed(t); t.running = false; } else { t.startedAt = Date.now(); t.running = true; } }), (t.running ? 'Pause ' : 'Resume ') + t.label),
-      button('Adjust', 'ghost small', () => { openTimers.has(t.id) ? openTimers.delete(t.id) : openTimers.add(t.id); renderTimers(); }, 'Adjust ' + t.label));
+      button('Adjust', 'ghost small', () => { openTimers.has(t.id) ? openTimers.delete(t.id) : openTimers.add(t.id); renderTimers(); }, 'Adjust ' + t.label),
+      button('Delete', 'danger small', () => change(() => { S.timers.splice(S.timers.indexOf(t), 1); }, t.label + ' deleted'), 'Delete ' + t.label));
     row.append(top, act);
     if (openTimers.has(t.id)) {
       const more = el('div', 'actions'), nm = el('input');
@@ -479,8 +485,7 @@ function renderTimers(){
       nm.addEventListener('change', () => { t.label = nm.value.trim() || t.label; save(); renderTimers(); });
       more.append(
         button('+1 min', 'ghost small', () => change(() => { t.elapsed += 60000; }), 'Add 1 minute to ' + t.label),
-        button('+5 min', 'ghost small', () => change(() => { t.elapsed += 300000; }), 'Add 5 minutes to ' + t.label),
-        button('Discard', 'danger small', () => change(() => { S.timers.splice(S.timers.indexOf(t), 1); }, t.label + ' discarded'), 'Discard ' + t.label));
+        button('+5 min', 'ghost small', () => change(() => { t.elapsed += 300000; }), 'Add 5 minutes to ' + t.label));
       row.append(nm, more);
     }
     box.append(row);
@@ -523,6 +528,13 @@ function openDay(date, entry){
   $('logEnd').value = editing ? editing.end : '';
   writeDur('logLunch', editing ? editing.lunch : S.settings.lunch);
   writeDur('logBill', editing ? editing.minutes : 0);
+  listVisits($('logVisits'), editing, i => {
+    const e = editing, keep = ['logStart', 'logEnd'].map(k => $(k).value), lunch = readDur('logLunch');
+    deleteVisit(e, i);
+    if (!S.log.includes(e)) return;
+    openDay(e.date, e);
+    $('logStart').value = keep[0]; $('logEnd').value = keep[1]; writeDur('logLunch', lunch); preview();
+  });
   $('logForm').hidden = false;
   $('addDay').hidden = true;
   preview();
