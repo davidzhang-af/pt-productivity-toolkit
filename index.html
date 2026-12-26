@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Phone friendly physical therapy productivity toolkit: clock out time calculator, Medicare 8 minute rule unit calculator, multi patient timers, and a daily billable minutes log saved in the browser.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>PT productivity toolkit</title>
+<style>
+:root{--bg:#f5f4f0;--surface:#ffffff;--text:#1d1f1c;--muted:#666b63;--accent:#1f6f5c;--border:#d9d7cf;color-scheme:light}
+@media (prefers-color-scheme: dark){:root{--bg:#15181a;--surface:#1f2326;--text:#eceee9;--muted:#9aa19a;--accent:#5fbfa6;--border:#2e3438;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+.wrap{max-width:520px;margin:0 auto}
+h1{font-size:1.35rem;margin:4px 0 12px;text-wrap:balance}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
+.tab{flex:0 0 auto;padding:8px 14px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;font:inherit;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{display:none;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.panel.on{display:block}
+label{display:block;font-size:.88rem;color:var(--muted);margin:12px 0 4px}
+input{width:100%;padding:10px;font:inherit;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
+.row{display:flex;gap:10px;align-items:flex-end}
+.row>*{flex:1;min-width:0}
+.btn{padding:10px 14px;font:inherit;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--accent)}
+.result{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;margin:16px 0 4px}
+.note{font-size:.87rem;color:var(--muted)}
+.timer{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.timer .name{flex:1 1 120px;font-weight:600;overflow-wrap:anywhere}
+.clock{font-variant-numeric:tabular-nums;font-size:1.15rem;min-width:70px}
+.entry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+.totals{font-weight:600;margin:14px 0 4px}
+button:focus-visible,input:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ref{font-size:.87rem;color:var(--muted);margin-top:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>PT productivity toolkit</h1>
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" data-tab="pClock" aria-selected="true">Clock out</button>
+<button class="tab" role="tab" data-tab="pUnits" aria-selected="false">8 minute rule</button>
+<button class="tab" role="tab" data-tab="pTimers" aria-selected="false">Timers</button>
+<button class="tab" role="tab" data-tab="pLog" aria-selected="false">Daily log</button>
+</div>
+
+<section class="panel on" id="pClock">
+<label for="start">Shift start</label>
+<input id="start" type="time" value="08:00">
+<label for="billable">Billable minutes planned</label>
+<input id="billable" type="number" min="0" inputmode="numeric" value="420">
+<label for="lunch">Unpaid lunch (minutes)</label>
+<input id="lunch" type="number" min="0" inputmode="numeric" value="30">
+<label for="concurrent">Concurrent therapy minutes (overlap that saves clock time)</label>
+<input id="concurrent" type="number" min="0" inputmode="numeric" value="0">
+<div class="result" id="clockOut" aria-live="polite"></div>
+<div class="note" id="clockNote"></div>
+</section>
+
+<section class="panel" id="pUnits">
+<label for="timed">Total timed minutes</label>
+<input id="timed" type="number" min="0" inputmode="numeric" value="60">
+<div class="result" id="units" aria-live="polite"></div>
+<div class="note" id="unitNote"></div>
+<div class="ref">Unit ranges: 0 to 7 min = 0 units, 8 to 22 = 1, 23 to 37 = 2, 38 to 52 = 3, 53 to 67 = 4, 68 to 82 = 5, 83 to 97 = 6, 98 to 112 = 7.</div>
+</section>
+
+<section class="panel" id="pTimers">
+<div class="row">
+<div><label for="tname">Patient or label</label><input id="tname" placeholder="Room 2"></div>
+<button class="btn" id="addTimer">Add timer</button>
+</div>
+<div id="timers"></div>
+<div class="note" style="margin-top:12px">Timers reset if the page is closed.</div>
+</section>
+
+<section class="panel" id="pLog">
+<div class="row">
+<div><label for="logDate">Date</label><input id="logDate" type="date"></div>
+<div><label for="logMin">Billable minutes</label><input id="logMin" type="number" min="0" inputmode="numeric"></div>
+</div>
+<div style="margin-top:12px"><button class="btn" id="saveLog">Save day</button></div>
+<div class="totals" id="logTotals"></div>
+<div id="logList"></div>
+<div class="note" style="margin-top:10px">Saved in this browser only. Units are calculated per day.</div>
+</section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function unitsFor(m){
+  m = Math.max(0, Math.floor(Number(m) || 0));
+  return Math.floor(m / 15) + ((m % 15) >= 8 ? 1 : 0);
+}
+
+function updateClock(){
+  const s = $('start').value;
+  const b = Number($('billable').value) || 0;
+  const l = Number($('lunch').value) || 0;
+  const c = Number($('concurrent').value) || 0;
+  const out = $('clockOut'), note = $('clockNote');
+  if (!s) { out.textContent = 'Enter a start time'; note.textContent = ''; return; }
+  const [h, m] = s.split(':').map(Number);
+  const therapyMins = Math.max(0, b - c);
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  d.setMinutes(d.getMinutes() + therapyMins + l);
+  out.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  note.textContent = c > b
+    ? 'Concurrent minutes exceed billable minutes. Check the numbers.'
+    : therapyMins + ' clock minutes for therapy plus ' + l + ' unpaid lunch minutes.';
+}
+
+function updateUnits(){
+  const m = Math.max(0, Math.floor(Number($('timed').value) || 0));
+  const u = unitsFor(m);
+  $('units').textContent = u + (u === 1 ? ' unit' : ' units');
+  $('unitNote').textContent = m + ' timed minutes. Medicare 8 minute rule applied to total timed minutes. Confirm with your payer and current CMS guidance.';
+}
+
+const timers = [];
+let nextId = 1;
+function fmt(ms){
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60;
+  const p = n => String(n).padStart(2, '0');
+  return h ? h + ':' + p(mi) + ':' + p(se) : p(mi) + ':' + p(se);
+}
+function elapsed(t){ return t.elapsed + (t.running ? Date.now() - t.startedAt : 0); }
+function btn(text, fn, cls){
+  const b = document.createElement('button');
+  b.className = cls || 'btn';
+  b.textContent = text;
+  b.addEventListener('click', fn);
+  return b;
+}
+function toggle(t){
+  if (t.running) { t.elapsed += Date.now() - t.startedAt; t.running = false; }
+  else { t.startedAt = Date.now(); t.running = true; }
+  renderTimers();
+}
+function renderTimers(){
+  const box = $('timers');
+  box.textContent = '';
+  timers.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'timer';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = t.label;
+    const clk = document.createElement('span');
+    clk.className = 'clock';
+    clk.dataset.id = t.id;
+    clk.textContent = fmt(elapsed(t));
+    row.append(
+      name, clk,
+      btn(t.running ? 'Pause' : 'Start', () => toggle(t)),
+      btn('Reset', () => { t.elapsed = 0; t.running = false; renderTimers(); }, 'btn ghost'),
+      btn('Remove', () => { timers.splice(timers.indexOf(t), 1); renderTimers(); }, 'btn ghost')
+    );
+    box.append(row);
+  });
+}
+setInterval(() => {
+  document.querySelectorAll('.clock').forEach(el => {
+    const t = timers.find(x => x.id == el.dataset.id);
+    if (t) el.textContent = fmt(elapsed(t));
+  });
+}, 1000);
+
+const KEY = 'pt-productivity-log-v1';
+function loadLog(){
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+}
+function saveLog(list){
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+}
+let log = loadLog();
+function renderLog(){
+  const list = $('logList');
+  list.textContent = '';
+  log.sort((a, b) => b.date.localeCompare(a.date));
+  let total = 0;
+  log.forEach((e, i) => {
+    total += e.minutes;
+    const row = document.createElement('div');
+    row.className = 'entry';
+    const left = document.createElement('span');
+    left.textContent = e.date + ': ' + e.minutes + ' min, ' + unitsFor(e.minutes) + ' units';
+    row.append(left, btn('Delete', () => { log.splice(i, 1); saveLog(log); renderLog(); }, 'btn ghost'));
+    list.append(row);
+  });
+  $('logTotals').textContent = total + ' billable minutes logged';
+}
+
+document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === tab.dataset.tab));
+}));
+
+['start', 'billable', 'lunch', 'concurrent'].forEach(id => $(id).addEventListener('input', updateClock));
+$('timed').addEventListener('input', updateUnits);
+
+$('addTimer').addEventListener('click', () => {
+  const label = $('tname').value.trim() || ('Timer ' + nextId);
+  timers.push({ id: nextId++, label, elapsed: 0, running: false, startedAt: 0 });
+  $('tname').value = '';
+  renderTimers();
+});
+
+const now = new Date();
+$('logDate').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('saveLog').addEventListener('click', () => {
+  const date = $('logDate').value;
+  const raw = $('logMin').value;
+  if (!date || raw === '' || Number(raw) < 0) return;
+  log.push({ date, minutes: Math.floor(Number(raw)) });
+  saveLog(log);
+  $('logMin').value = '';
+  renderLog();
+});
+
+updateClock();
+updateUnits();
+renderLog();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
