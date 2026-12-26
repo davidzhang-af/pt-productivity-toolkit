@@ -1,131 +1,247 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Phone friendly physical therapy productivity toolkit: clock out time calculator, Medicare 8 minute rule unit calculator, multi patient timers, and a daily billable minutes log saved in the browser.">
-<link rel="manifest" href="manifest.json">
+<meta name="description" content="Phone friendly physical therapy productivity toolkit: clock out time, Medicare 8 minute rule units, patient timers, daily log, backup and restore. Works offline once installed.">
 <meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>PT productivity toolkit</title>
 <style>
-:root{--bg:#f5f4f0;--surface:#ffffff;--text:#1d1f1c;--muted:#666b63;--accent:#1f6f5c;--border:#d9d7cf;color-scheme:light}
-@media (prefers-color-scheme: dark){:root{--bg:#15181a;--surface:#1f2326;--text:#eceee9;--muted:#9aa19a;--accent:#5fbfa6;--border:#2e3438;color-scheme:dark}}
+:root{--bg:#f4f3ef;--surface:#ffffff;--surface2:#f0efea;--text:#1c1f1b;--muted:#5f645c;--accent:#1f6f5c;--accent-text:#ffffff;--border:#d8d6cd;--danger:#a4362b;color-scheme:light}
+:root[data-theme="dark"]{--bg:#121517;--surface:#1c2124;--surface2:#252b2e;--text:#e9ece7;--muted:#a3aba3;--accent:#5fbfa6;--accent-text:#0d1512;--border:#313a3e;--danger:#f08a7e;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
-.wrap{max-width:520px;margin:0 auto}
-h1{font-size:1.35rem;margin:4px 0 12px;text-wrap:balance}
-.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);min-height:100vh}
+.wrap{max-width:540px;margin:0 auto;padding:12px 0 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+h1{font-size:1.3rem;margin:0;text-wrap:balance}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 11px;font:inherit;font-size:.85rem;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
 .tab{flex:0 0 auto;padding:8px 14px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;font:inherit;cursor:pointer}
-.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-.panel{display:none;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+.panel{display:none;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px}
 .panel.on{display:block}
-label{display:block;font-size:.88rem;color:var(--muted);margin:12px 0 4px}
-input{width:100%;padding:10px;font:inherit;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
-.row{display:flex;gap:10px;align-items:flex-end}
-.row>*{flex:1;min-width:0}
-.btn{padding:10px 14px;font:inherit;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;white-space:nowrap}
+h2{font-size:1rem;margin:0 0 4px}
+label{display:block;font-size:.88rem;color:var(--muted);margin:12px 0 5px}
+input{width:100%;padding:11px;font:inherit;font-size:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text)}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1 1 140px;min-width:0}
+.btn{padding:11px 16px;font:inherit;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-text);cursor:pointer;white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--accent)}
-.result{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;margin:16px 0 4px}
+.btn.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+.result{font-size:2rem;font-weight:650;font-variant-numeric:tabular-nums;margin:16px 0 2px;letter-spacing:-.01em}
 .note{font-size:.87rem;color:var(--muted)}
-.timer{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+.stat div{flex:1 1 120px;background:var(--surface2);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.stat span{font-size:.8rem;color:var(--muted)}
+.timer{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .timer .name{flex:1 1 120px;font-weight:600;overflow-wrap:anywhere}
-.clock{font-variant-numeric:tabular-nums;font-size:1.15rem;min-width:70px}
-.entry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
-.totals{font-weight:600;margin:14px 0 4px}
-button:focus-visible,input:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.ref{font-size:.87rem;color:var(--muted);margin-top:14px}
+.clock{font-variant-numeric:tabular-nums;font-size:1.2rem;min-width:72px}
+.timer.running .clock{color:var(--accent)}
+.entry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
+.empty{color:var(--muted);font-size:.95rem;padding:10px 0}
+.ref{font-size:.85rem;color:var(--muted);margin-top:14px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.92rem;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
+<header>
 <h1>PT productivity toolkit</h1>
+<div class="seg" role="group" aria-label="Theme">
+<button type="button" data-theme-set="system" aria-pressed="false">Auto</button>
+<button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+<button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+</div>
+</header>
+
 <div class="tabs" role="tablist">
 <button class="tab" role="tab" data-tab="pClock" aria-selected="true">Clock out</button>
 <button class="tab" role="tab" data-tab="pUnits" aria-selected="false">8 minute rule</button>
 <button class="tab" role="tab" data-tab="pTimers" aria-selected="false">Timers</button>
 <button class="tab" role="tab" data-tab="pLog" aria-selected="false">Daily log</button>
+<button class="tab" role="tab" data-tab="pData" aria-selected="false">Data</button>
 </div>
 
 <section class="panel on" id="pClock">
+<h2>When can I clock out?</h2>
 <label for="start">Shift start</label>
-<input id="start" type="time" value="08:00">
+<input id="start" type="time">
 <label for="billable">Billable minutes planned</label>
-<input id="billable" type="number" min="0" inputmode="numeric" value="420">
+<input id="billable" type="number" min="0" inputmode="numeric">
 <label for="lunch">Unpaid lunch (minutes)</label>
-<input id="lunch" type="number" min="0" inputmode="numeric" value="30">
+<input id="lunch" type="number" min="0" inputmode="numeric">
 <label for="concurrent">Concurrent therapy minutes (overlap that saves clock time)</label>
-<input id="concurrent" type="number" min="0" inputmode="numeric" value="0">
+<input id="concurrent" type="number" min="0" inputmode="numeric">
 <div class="result" id="clockOut" aria-live="polite"></div>
 <div class="note" id="clockNote"></div>
 </section>
 
 <section class="panel" id="pUnits">
+<h2>Medicare 8 minute rule</h2>
 <label for="timed">Total timed minutes</label>
-<input id="timed" type="number" min="0" inputmode="numeric" value="60">
+<input id="timed" type="number" min="0" inputmode="numeric">
 <div class="result" id="units" aria-live="polite"></div>
 <div class="note" id="unitNote"></div>
+<div class="actions"><button class="btn ghost" id="unitsToLog" type="button">Save to today's log</button></div>
 <div class="ref">Unit ranges: 0 to 7 min = 0 units, 8 to 22 = 1, 23 to 37 = 2, 38 to 52 = 3, 53 to 67 = 4, 68 to 82 = 5, 83 to 97 = 6, 98 to 112 = 7.</div>
 </section>
 
 <section class="panel" id="pTimers">
+<h2>Patient timers</h2>
 <div class="row">
-<div><label for="tname">Patient or label</label><input id="tname" placeholder="Room 2"></div>
-<button class="btn" id="addTimer">Add timer</button>
+<div><label for="tname">Patient or label</label><input id="tname" placeholder="Room 2" maxlength="40"></div>
+<button class="btn" id="addTimer" type="button">Add timer</button>
 </div>
 <div id="timers"></div>
-<div class="note" style="margin-top:12px">Timers reset if the page is closed.</div>
+<div class="note" style="margin-top:12px">Timers keep running across page reloads and are saved on this device.</div>
 </section>
 
 <section class="panel" id="pLog">
+<h2>Daily log</h2>
 <div class="row">
 <div><label for="logDate">Date</label><input id="logDate" type="date"></div>
 <div><label for="logMin">Billable minutes</label><input id="logMin" type="number" min="0" inputmode="numeric"></div>
+<button class="btn" id="saveLog" type="button">Save day</button>
 </div>
-<div style="margin-top:12px"><button class="btn" id="saveLog">Save day</button></div>
-<div class="totals" id="logTotals"></div>
+<div class="stat">
+<div><b id="statMin">0</b><span>Total minutes</span></div>
+<div><b id="statUnits">0</b><span>Total units</span></div>
+<div><b id="statWeek">0</b><span>Last 7 days (min)</span></div>
+</div>
 <div id="logList"></div>
-<div class="note" style="margin-top:10px">Saved in this browser only. Units are calculated per day.</div>
+<div class="note" style="margin-top:10px">Units are calculated for each day separately.</div>
+</section>
+
+<section class="panel" id="pData">
+<h2>Backup and move to a new phone</h2>
+<p class="note">Your data is stored only in this browser on this phone. Export a backup before you switch phones, clear browser data, or uninstall the app. Import the backup on the new phone to restore it.</p>
+<div class="actions">
+<button class="btn" id="exportBtn" type="button">Export backup</button>
+<label class="btn ghost" for="importFile" style="margin:0;display:inline-block">Import backup</label>
+<input id="importFile" type="file" accept="application/json,.json" hidden>
+</div>
+<h2 style="margin-top:22px">Uninstalling</h2>
+<p class="note">Export first. Uninstalling the app can remove its saved data. To remove it here, use Erase below.</p>
+<div class="actions"><button class="btn danger" id="eraseBtn" type="button">Erase all data on this phone</button></div>
+<div class="ref" id="storeNote"></div>
 </section>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+const KEY = 'pt-toolkit-v2';
+const OLD_LOG_KEY = 'pt-productivity-log-v1';
+const DEFAULTS = {
+  theme: 'system', tab: 'pClock', nextId: 1,
+  settings: { start: '08:00', billable: '420', lunch: '30', concurrent: '0', timed: '60' },
+  log: [], timers: []
+};
 const $ = id => document.getElementById(id);
+let S = load();
 
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function load(){
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return Object.assign(clone(DEFAULTS), JSON.parse(raw));
+  } catch (e) {}
+  const s = clone(DEFAULTS);
+  try {
+    const old = JSON.parse(localStorage.getItem(OLD_LOG_KEY) || 'null');
+    if (Array.isArray(old)) s.log = old;
+  } catch (e) {}
+  return s;
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('Could not save. Storage may be full.'); }
+}
+function todayISO(d = new Date()){
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 function unitsFor(m){
   m = Math.max(0, Math.floor(Number(m) || 0));
   return Math.floor(m / 15) + ((m % 15) >= 8 ? 1 : 0);
 }
-
-function updateClock(){
-  const s = $('start').value;
-  const b = Number($('billable').value) || 0;
-  const l = Number($('lunch').value) || 0;
-  const c = Number($('concurrent').value) || 0;
-  const out = $('clockOut'), note = $('clockNote');
-  if (!s) { out.textContent = 'Enter a start time'; note.textContent = ''; return; }
-  const [h, m] = s.split(':').map(Number);
-  const therapyMins = Math.max(0, b - c);
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  d.setMinutes(d.getMinutes() + therapyMins + l);
-  out.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  note.textContent = c > b
-    ? 'Concurrent minutes exceed billable minutes. Check the numbers.'
-    : therapyMins + ' clock minutes for therapy plus ' + l + ' unpaid lunch minutes.';
+let toastTimer;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
+/* Theme */
+function applyTheme(){
+  const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = S.theme === 'dark' || (S.theme === 'system' && prefersDark);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#121517' : '#1f6f5c';
+  document.querySelectorAll('[data-theme-set]').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.themeSet === S.theme)));
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
+  S.theme = b.dataset.themeSet; save(); applyTheme();
+}));
+
+/* Tabs */
+function showTab(id){
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === id)));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === id));
+  S.tab = id; save();
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+
+/* Clock out */
+const SETTING_IDS = ['start', 'billable', 'lunch', 'concurrent', 'timed'];
+function updateClock(){
+  const s = S.settings.start;
+  const out = $('clockOut'), note = $('clockNote');
+  if (!s) { out.textContent = 'Enter a start time'; note.textContent = ''; return; }
+  const b = Number(S.settings.billable) || 0;
+  const l = Number(S.settings.lunch) || 0;
+  const c = Number(S.settings.concurrent) || 0;
+  const [h, m] = s.split(':').map(Number);
+  const therapy = Math.max(0, b - c);
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  d.setMinutes(d.getMinutes() + therapy + l);
+  out.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  note.textContent = c > b
+    ? 'Concurrent minutes are more than billable minutes. Check the numbers.'
+    : therapy + ' clock minutes for therapy plus ' + l + ' unpaid lunch minutes.';
+}
+
+/* 8 minute rule */
 function updateUnits(){
-  const m = Math.max(0, Math.floor(Number($('timed').value) || 0));
+  const m = Math.max(0, Math.floor(Number(S.settings.timed) || 0));
   const u = unitsFor(m);
   $('units').textContent = u + (u === 1 ? ' unit' : ' units');
   $('unitNote').textContent = m + ' timed minutes. Medicare 8 minute rule applied to total timed minutes. Confirm with your payer and current CMS guidance.';
 }
+$('unitsToLog').addEventListener('click', () => {
+  const m = Math.floor(Number(S.settings.timed) || 0);
+  if (m <= 0) { toast('Enter timed minutes first'); return; }
+  S.log.push({ date: todayISO(), minutes: m });
+  save(); renderLog();
+  toast('Saved ' + m + ' min to today');
+});
 
-const timers = [];
-let nextId = 1;
+/* Timers */
 function fmt(ms){
   const s = Math.floor(ms / 1000);
   const h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60;
@@ -135,22 +251,24 @@ function fmt(ms){
 function elapsed(t){ return t.elapsed + (t.running ? Date.now() - t.startedAt : 0); }
 function btn(text, fn, cls){
   const b = document.createElement('button');
-  b.className = cls || 'btn';
+  b.type = 'button';
+  b.className = cls || 'btn ghost';
   b.textContent = text;
   b.addEventListener('click', fn);
   return b;
 }
-function toggle(t){
+function toggleTimer(t){
   if (t.running) { t.elapsed += Date.now() - t.startedAt; t.running = false; }
   else { t.startedAt = Date.now(); t.running = true; }
-  renderTimers();
+  save(); renderTimers();
 }
 function renderTimers(){
   const box = $('timers');
   box.textContent = '';
-  timers.forEach(t => {
+  if (!S.timers.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No timers yet. Add one for each patient.'; box.append(e); return; }
+  S.timers.forEach(t => {
     const row = document.createElement('div');
-    row.className = 'timer';
+    row.className = 'timer' + (t.running ? ' running' : '');
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = t.label;
@@ -160,75 +278,123 @@ function renderTimers(){
     clk.textContent = fmt(elapsed(t));
     row.append(
       name, clk,
-      btn(t.running ? 'Pause' : 'Start', () => toggle(t)),
-      btn('Reset', () => { t.elapsed = 0; t.running = false; renderTimers(); }, 'btn ghost'),
-      btn('Remove', () => { timers.splice(timers.indexOf(t), 1); renderTimers(); }, 'btn ghost')
+      btn(t.running ? 'Pause' : 'Start', () => toggleTimer(t), 'btn'),
+      btn('Reset', () => { t.elapsed = 0; t.running = false; t.startedAt = 0; save(); renderTimers(); }),
+      btn('Remove', () => { S.timers.splice(S.timers.indexOf(t), 1); save(); renderTimers(); }, 'btn danger')
     );
     box.append(row);
   });
 }
 setInterval(() => {
   document.querySelectorAll('.clock').forEach(el => {
-    const t = timers.find(x => x.id == el.dataset.id);
+    const t = S.timers.find(x => x.id == el.dataset.id);
     if (t) el.textContent = fmt(elapsed(t));
   });
 }, 1000);
+$('addTimer').addEventListener('click', () => {
+  const label = $('tname').value.trim() || ('Timer ' + S.nextId);
+  S.timers.push({ id: S.nextId++, label, elapsed: 0, running: false, startedAt: 0 });
+  $('tname').value = '';
+  save(); renderTimers();
+});
 
-const KEY = 'pt-productivity-log-v1';
-function loadLog(){
-  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
-}
-function saveLog(list){
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
-}
-let log = loadLog();
+/* Daily log */
 function renderLog(){
   const list = $('logList');
   list.textContent = '';
-  log.sort((a, b) => b.date.localeCompare(a.date));
-  let total = 0;
-  log.forEach((e, i) => {
+  S.log.sort((a, b) => b.date.localeCompare(a.date));
+  let total = 0, units = 0, week = 0;
+  const weekAgo = todayISO(new Date(Date.now() - 6 * 86400000));
+  S.log.forEach(e => {
     total += e.minutes;
+    units += unitsFor(e.minutes);
+    if (e.date >= weekAgo) week += e.minutes;
+  });
+  $('statMin').textContent = total;
+  $('statUnits').textContent = units;
+  $('statWeek').textContent = week;
+  if (!S.log.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No days logged yet.'; list.append(e); return; }
+  S.log.forEach(e => {
     const row = document.createElement('div');
     row.className = 'entry';
     const left = document.createElement('span');
     left.textContent = e.date + ': ' + e.minutes + ' min, ' + unitsFor(e.minutes) + ' units';
-    row.append(left, btn('Delete', () => { log.splice(i, 1); saveLog(log); renderLog(); }, 'btn ghost'));
+    row.append(left, btn('Delete', () => {
+      const i = S.log.indexOf(e);
+      if (i >= 0) S.log.splice(i, 1);
+      save(); renderLog();
+    }, 'btn danger'));
     list.append(row);
   });
-  $('logTotals').textContent = total + ' billable minutes logged';
 }
-
-document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === tab.dataset.tab));
-}));
-
-['start', 'billable', 'lunch', 'concurrent'].forEach(id => $(id).addEventListener('input', updateClock));
-$('timed').addEventListener('input', updateUnits);
-
-$('addTimer').addEventListener('click', () => {
-  const label = $('tname').value.trim() || ('Timer ' + nextId);
-  timers.push({ id: nextId++, label, elapsed: 0, running: false, startedAt: 0 });
-  $('tname').value = '';
-  renderTimers();
-});
-
-const now = new Date();
-$('logDate').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 $('saveLog').addEventListener('click', () => {
   const date = $('logDate').value;
   const raw = $('logMin').value;
-  if (!date || raw === '' || Number(raw) < 0) return;
-  log.push({ date, minutes: Math.floor(Number(raw)) });
-  saveLog(log);
+  if (!date || raw === '' || Number(raw) < 0) { toast('Enter a date and minutes'); return; }
+  S.log.push({ date, minutes: Math.floor(Number(raw)) });
   $('logMin').value = '';
-  renderLog();
+  save(); renderLog();
+  toast('Day saved');
 });
 
-updateClock();
-updateUnits();
-renderLog();
+/* Data: export, import, erase */
+$('exportBtn').addEventListener('click', () => {
+  const payload = { app: 'pt-productivity-toolkit', version: 2, exported: new Date().toISOString(), data: S };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'pt-toolkit-backup-' + todayISO() + '.json';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Backup downloaded');
+});
+$('importFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const obj = JSON.parse(await file.text());
+    const d = obj && obj.data;
+    if (!d || !Array.isArray(d.log) || !Array.isArray(d.timers)) throw new Error('bad');
+    if (!confirm('Replace the data on this phone with this backup?')) return;
+    S = Object.assign(clone(DEFAULTS), d);
+    save(); applyAll();
+    toast('Backup restored');
+  } catch (err) {
+    toast('That file is not a valid backup');
+  }
+});
+$('eraseBtn').addEventListener('click', () => {
+  if (!confirm('Erase all saved data on this phone? Export a backup first if you want a copy.')) return;
+  try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_LOG_KEY); } catch (e) {}
+  S = clone(DEFAULTS);
+  save(); applyAll();
+  toast('All data erased');
+});
+
+function applyAll(){
+  SETTING_IDS.forEach(id => { $(id).value = S.settings[id]; });
+  applyTheme();
+  updateClock();
+  updateUnits();
+  renderTimers();
+  renderLog();
+  showTab(S.tab && $(S.tab) ? S.tab : 'pClock');
+}
+SETTING_IDS.forEach(id => $(id).addEventListener('input', () => {
+  S.settings[id] = $(id).value;
+  save();
+  updateClock();
+  updateUnits();
+}));
+$('logDate').value = todayISO();
+
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+$('storeNote').textContent = 'Saved on this device only.';
+
+applyAll();
 </script>
 <script>
 if ("serviceWorker" in navigator) {
