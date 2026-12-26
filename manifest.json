@@ -1,6 +1,6 @@
 {
-  "name": "PT productivity toolkit",
-  "short_name": "PT toolkit",
+  "name": "A-Frame One PT toolkit",
+  "short_name": "A-Frame One",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
