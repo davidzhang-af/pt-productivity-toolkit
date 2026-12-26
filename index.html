@@ -8,6 +8,16 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="A-Frame One">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Free PT productivity toolkit by A-Frame Solutions">
+<meta property="og:description" content="Time visits, count 8 minute rule units and know when you can clock out. Free on iPhone and Android.">
+<meta property="og:url" content="https://davidzhang-af.github.io/pt-productivity-toolkit/">
+<meta property="og:image" content="https://davidzhang-af.github.io/pt-productivity-toolkit/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>A-Frame One: PT productivity toolkit</title>
 <style>
 :root{--bg:#f4f4f3;--surface:#fff;--field:#f1f1ef;--text:#262626;--muted:#5e5e5c;--line:#d9d9d6;--brand:#d20000;--brand-text:#c00000;--ink:#333;--on-ink:#fff;--good:#1b6e3c;--warn:#8a5200;color-scheme:light}
@@ -97,12 +107,26 @@ small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
 h1{min-width:0}
 @media (max-width:340px){.logo{height:20px}}
 @media (max-height:460px){nav button{flex-direction:row;justify-content:center;gap:8px;min-height:44px;padding:4px}.toast{bottom:calc(54px + env(safe-area-inset-bottom))}}
+.by{text-align:center;margin:4px 0 0}
+.by a{color:var(--muted);font-size:.92rem;display:inline-flex;align-items:center;min-height:44px}
+h1 a{display:inline-flex;align-items:center;min-height:44px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.promo{border-top:4px solid var(--brand)}
+.promo p{margin-top:6px}
+.tag{color:var(--brand-text);font-weight:600;font-size:.92rem;margin:0!important}
+.btn.hot{background:#d20000;border-color:#d20000;color:#fff}
+ol{margin:10px 0;padding-left:22px}
+li{margin:6px 0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input::-webkit-date-and-time-value{text-align:left}
+@supports (-webkit-touch-callout:none){input[type=time],input[type=date]{-webkit-appearance:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-<h1><img class="logo logo-light" src="logo-light.svg" alt="A-Frame One PT toolkit"><img class="logo logo-dark" src="logo-dark.svg" alt="A-Frame One PT toolkit"></h1>
+<h1><a href="https://www.aframesolutions.com/?utm_source=pt_toolkit&amp;utm_medium=app&amp;utm_campaign=logo" target="_blank" rel="noopener" aria-label="A-Frame One, opens aframesolutions.com"><img class="logo logo-light" src="logo-light.svg" alt="A-Frame One PT toolkit"><img class="logo logo-dark" src="logo-dark.svg" alt="A-Frame One PT toolkit"></a></h1>
 <button class="btn ghost small" id="themeBtn" type="button"></button>
 </header>
 
@@ -152,6 +176,7 @@ h1{min-width:0}
 </details>
 </div>
 <button class="btn wide" id="finish" type="button" style="margin:0 0 12px">Finish day now</button>
+<p class="by"><a href="https://www.aframesolutions.com/?utm_source=pt_toolkit&amp;utm_medium=app&amp;utm_campaign=today_footer" target="_blank" rel="noopener">Free from A-Frame Solutions. See A-Frame One</a></p>
 </section>
 
 <section class="panel" id="pLog">
@@ -180,6 +205,19 @@ h1{min-width:0}
 </section>
 
 <section class="panel" id="pMore">
+<div class="card" id="installCard" hidden>
+<h2>Put this app on your home screen</h2>
+<div id="iosHow" hidden><ol><li>Open this page in Safari.</li><li>Tap the Share button, the square with an up arrow.</li><li>Tap Add to Home Screen, then Add.</li></ol>
+<p class="note">Do this before you log days. The home screen app keeps its own data, and Safari can clear a site's data after 7 days without a visit.</p></div>
+<div id="andHow" hidden><p class="note">Open it like any other app, even with no signal.</p><button class="btn wide" id="installBtn" type="button">Install app</button></div>
+</div>
+<div class="card promo">
+<p class="tag">One platform, every mission</p>
+<h2>Meet A-Frame One</h2>
+<p>This free tool comes from A-Frame Solutions. We also make A-Frame One, the AI powered, no code operations platform for federal, state, local and education agencies. Track work, score decisions and ask questions about your data in one place.</p>
+<div class="actions"><a class="btn hot" href="https://www.aframesolutions.com/book?utm_source=pt_toolkit&amp;utm_medium=app&amp;utm_campaign=more_demo" target="_blank" rel="noopener">Book a demo</a><a class="btn ghost" href="https://www.aframesolutions.com/products?utm_source=pt_toolkit&amp;utm_medium=app&amp;utm_campaign=more_products" target="_blank" rel="noopener">See the products</a></div>
+<p class="note" style="margin-top:12px">aframesolutions.com</p>
+</div>
 <div class="card">
 <h2>Backup</h2>
 <p class="note">Everything saves automatically, but only on this phone. Export a backup before you switch phones or uninstall, then import it on the new phone.</p>
@@ -215,7 +253,7 @@ h1{min-width:0}
 </div></nav>
 
 <script>
-const VERSION = '3.3';
+const VERSION = '3.4';
 const KEY = 'pt-toolkit-v2';            // unchanged so existing data loads
 const OLD_LOG_KEY = 'pt-productivity-log-v1';
 const DEFAULTS = {
@@ -635,25 +673,44 @@ function renderLog(){
 }
 
 /* ---------- Backup ---------- */
-function download(name, text, type){
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function download(name, text, type){   // true when the file was handed over
+  const file = new File([text], name, { type });
+  if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
   const a = el('a');
-  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.href = URL.createObjectURL(file);
   a.download = name;
   document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
 }
+let installEvent = null;
+function renderInstall(){
+  $('iosHow').hidden = !isIOS;
+  $('andHow').hidden = !installEvent;
+  $('installCard').hidden = installed || !(isIOS || installEvent);
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; renderInstall(); });
+addEventListener('appinstalled', () => { installEvent = null; renderInstall(); });
+$('installBtn').addEventListener('click', async () => { if (!installEvent) return; const e = installEvent; installEvent = null; e.prompt(); await e.userChoice; renderInstall(); });
+renderInstall();
 function renderMore(){ $('lastBackup').textContent = S.lastBackup ? 'Last export: ' + dateText(S.lastBackup) + '.' : 'You have not exported a backup yet.'; }
-$('exportBtn').addEventListener('click', () => {
+$('exportBtn').addEventListener('click', async () => {
+  const sent = await download('a-frame-one-pt-backup-' + isoDay() + '.json', JSON.stringify({ app: 'pt-productivity-toolkit', version: 3, exported: new Date().toISOString(), data: S }, null, 2), 'application/json');
+  if (!sent) { toast('Backup canceled'); return; }
   S.lastBackup = isoDay(); save(); renderMore();
-  download('a-frame-one-pt-backup-' + isoDay() + '.json', JSON.stringify({ app: 'pt-productivity-toolkit', version: 3, exported: new Date().toISOString(), data: S }, null, 2), 'application/json');
-  toast('Backup sent to your Downloads');
+  toast(isIOS ? 'Backup exported' : 'Backup sent to your Downloads');
 });
-$('csvBtn').addEventListener('click', () => {
+$('csvBtn').addEventListener('click', async () => {
   if (!S.log.length) { toast('No days to export yet'); return; }
   const rows = [['Date', 'Start', 'End', 'Lunch min', 'Paid min', 'Billable min', 'Productivity %', 'Units from visits', 'Needs review']];
   S.log.forEach(e => rows.push([e.date, e.start, e.end, e.lunch, paidOf(e) === null ? '' : paidOf(e), e.minutes, pctOf(e) === null ? '' : pctOf(e), e.units || '', e.check ? 'Yes' : '']));
-  download('a-frame-one-pt-log-' + isoDay() + '.csv', rows.map(r => r.join(',')).join('\r\n'), 'text/csv');
-  toast('Spreadsheet sent to your Downloads');
+  const sent = await download('a-frame-one-pt-log-' + isoDay() + '.csv', rows.map(r => r.join(',')).join('\r\n'), 'text/csv');
+  toast(!sent ? 'Export canceled' : isIOS ? 'Spreadsheet exported' : 'Spreadsheet sent to your Downloads');
 });
 $('importBtn').addEventListener('click', () => $('importFile').click());
 $('importFile').addEventListener('change', async e => {
