@@ -119,9 +119,14 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <h2>Daily log</h2>
 <div class="row">
 <div><label for="logDate">Date</label><input id="logDate" type="date"></div>
+<div><label for="logStart">Start of day</label><input id="logStart" type="time"></div>
+<div><label for="logEnd">End of day (optional)</label><input id="logEnd" type="time"></div>
+</div>
+<div class="row" style="margin-top:4px">
 <div><label for="logMin">Billable minutes</label><input id="logMin" type="number" min="0" inputmode="numeric"></div>
 <button class="btn" id="saveLog" type="button">Save day</button>
 </div>
+<div class="note" style="margin-top:8px">Leave billable minutes blank to fill them in from start and end, minus unpaid lunch.</div>
 <div class="stat">
 <div><b id="statMin">0</b><span>Total minutes</span></div>
 <div><b id="statUnits">0</b><span>Total units</span></div>
@@ -325,7 +330,8 @@ function renderLog(){
     const row = document.createElement('div');
     row.className = 'entry';
     const left = document.createElement('span');
-    left.textContent = e.date + ': ' + e.minutes + ' min, ' + unitsFor(e.minutes) + ' units';
+    const when = e.start ? fmtT(e.start) + (e.end ? ' to ' + fmtT(e.end) : '') + ', ' : '';
+    left.textContent = e.date + ': ' + when + e.minutes + ' min, ' + unitsFor(e.minutes) + ' units';
     row.append(left, btn('Delete', () => {
       const i = S.log.indexOf(e);
       if (i >= 0) S.log.splice(i, 1);
@@ -334,12 +340,37 @@ function renderLog(){
     list.append(row);
   });
 }
+function fmtT(t){
+  const [h, m] = t.split(':').map(Number);
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+function spanMinutes(a, b){
+  if (!a || !b) return null;
+  const [h1, m1] = a.split(':').map(Number);
+  const [h2, m2] = b.split(':').map(Number);
+  let d = (h2 * 60 + m2) - (h1 * 60 + m1);
+  if (d < 0) d += 1440;
+  return d;
+}
 $('saveLog').addEventListener('click', () => {
   const date = $('logDate').value;
+  const start = $('logStart').value;
+  const end = $('logEnd').value;
   const raw = $('logMin').value;
-  if (!date || raw === '' || Number(raw) < 0) { toast('Enter a date and minutes'); return; }
-  S.log.push({ date, minutes: Math.floor(Number(raw)) });
+  if (!date) { toast('Enter a date'); return; }
+  let minutes;
+  if (raw !== '') {
+    minutes = Math.max(0, Math.floor(Number(raw)));
+  } else {
+    const span = spanMinutes(start, end);
+    if (span === null) { toast('Enter billable minutes, or a start and end time'); return; }
+    minutes = Math.max(0, span - (Number(S.settings.lunch) || 0));
+  }
+  S.log.push({ date, minutes, start: start || '', end: end || '' });
   $('logMin').value = '';
+  $('logEnd').value = '';
   save(); renderLog();
   toast('Day saved');
 });
@@ -397,6 +428,7 @@ SETTING_IDS.forEach(id => $(id).addEventListener('input', () => {
   updateUnits();
 }));
 $('logDate').value = todayISO();
+$('logStart').value = S.settings.start || '';
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 $('storeNote').textContent = 'Saved on this device only.';
