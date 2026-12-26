@@ -18,6 +18,13 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .wrap{max-width:540px;margin:0 auto;padding:12px 0 40px}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 h1{font-size:1.3rem;margin:0;text-wrap:balance}
+.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{display:block;height:30px;width:auto}
+.logo-dark{display:none}
+:root[data-theme="dark"] .logo-light{display:none}
+:root[data-theme="dark"] .logo-dark{display:block}
+.sub{font-weight:400;font-size:1rem;color:var(--muted)}
+
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;color:var(--muted);padding:6px 11px;font:inherit;font-size:.85rem;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text)}
@@ -58,7 +65,7 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <body>
 <div class="wrap">
 <header>
-<h1>A-Frame One <span style="font-weight:400;color:var(--muted)">PT toolkit</span></h1>
+<h1 class="brand"><img class="logo logo-light" src="logo-light.svg" alt="A-Frame One" height="30"><img class="logo logo-dark" src="logo-dark.svg" alt="A-Frame One" height="30"><span class="sub">PT toolkit</span></h1>
 <div class="seg" role="group" aria-label="Theme">
 <button type="button" data-theme-set="system" aria-pressed="false">Auto</button>
 <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
