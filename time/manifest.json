@@ -1,6 +1,6 @@
 {
-  "name": "A-Frame time tracker (test)",
-  "short_name": "A-Frame Test",
+  "name": "A-Frame Time",
+  "short_name": "A-Frame Time",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
