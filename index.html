@@ -39,6 +39,9 @@ label{display:block;font-size:.88rem;color:var(--muted);margin:12px 0 5px}
 input{width:100%;padding:11px;font:inherit;font-size:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text)}
 .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .row>*{flex:1 1 140px;min-width:0}
+.dur{display:flex;align-items:center;gap:6px}
+.dur input{flex:1;min-width:0}
+.dur span{color:var(--muted);font-size:.9rem}
 .btn{padding:11px 16px;font:inherit;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-text);cursor:pointer;white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--accent)}
 .btn.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
@@ -85,20 +88,20 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <h2>When can I clock out?</h2>
 <label for="start">Shift start</label>
 <input id="start" type="time">
-<label for="billable">Billable minutes planned</label>
-<input id="billable" type="number" min="0" inputmode="numeric">
-<label for="lunch">Unpaid lunch (minutes)</label>
-<input id="lunch" type="number" min="0" inputmode="numeric">
-<label for="concurrent">Concurrent therapy minutes (overlap that saves clock time)</label>
-<input id="concurrent" type="number" min="0" inputmode="numeric">
+<label for="billable-h">Billable time planned</label>
+<div class="dur"><input id="billable-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Billable time planned hours"><span>hr</span><input id="billable-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Billable time planned minutes"><span>min</span></div>
+<label for="lunch-h">Unpaid lunch</label>
+<div class="dur"><input id="lunch-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Unpaid lunch hours"><span>hr</span><input id="lunch-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Unpaid lunch minutes"><span>min</span></div>
+<label for="concurrent-h">Concurrent therapy (overlap that saves clock time)</label>
+<div class="dur"><input id="concurrent-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Concurrent therapy (overlap that saves clock time) hours"><span>hr</span><input id="concurrent-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Concurrent therapy (overlap that saves clock time) minutes"><span>min</span></div>
 <div class="result" id="clockOut" aria-live="polite"></div>
 <div class="note" id="clockNote"></div>
 </section>
 
 <section class="panel" id="pUnits">
 <h2>Medicare 8 minute rule</h2>
-<label for="timed">Total timed minutes</label>
-<input id="timed" type="number" min="0" inputmode="numeric">
+<label for="timed-h">Total timed time</label>
+<div class="dur"><input id="timed-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Total timed time hours"><span>hr</span><input id="timed-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Total timed time minutes"><span>min</span></div>
 <div class="result" id="units" aria-live="polite"></div>
 <div class="note" id="unitNote"></div>
 <div class="actions"><button class="btn ghost" id="unitsToLog" type="button">Save to today's log</button></div>
@@ -123,7 +126,8 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <div><label for="logEnd">End of day (optional)</label><input id="logEnd" type="time"></div>
 </div>
 <div class="row" style="margin-top:4px">
-<div><label for="logMin">Billable minutes</label><input id="logMin" type="number" min="0" inputmode="numeric"></div>
+<div><label for="logDur-h">Billable time</label>
+<div class="dur"><input id="logDur-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Billable time hours"><span>hr</span><input id="logDur-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Billable time minutes"><span>min</span></div></div>
 <button class="btn" id="saveLog" type="button">Save day</button>
 </div>
 <div class="note" style="margin-top:8px">Leave billable minutes blank to fill them in from start and end, minus unpaid lunch.</div>
@@ -219,7 +223,16 @@ function showTab(id){
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
 /* Clock out */
-const SETTING_IDS = ['start', 'billable', 'lunch', 'concurrent', 'timed'];
+const SETTING_IDS = ['start'];
+const DUR_IDS = ['billable', 'lunch', 'concurrent', 'timed'];
+function readDur(id){
+  return (Number($(id + '-h').value) || 0) * 60 + (Number($(id + '-m').value) || 0);
+}
+function writeDur(id, mins){
+  mins = Math.max(0, Math.floor(Number(mins) || 0));
+  $(id + '-h').value = Math.floor(mins / 60) || '';
+  $(id + '-m').value = mins % 60 || '';
+}
 function updateClock(){
   const s = S.settings.start;
   const out = $('clockOut'), note = $('clockNote');
@@ -358,18 +371,18 @@ $('saveLog').addEventListener('click', () => {
   const date = $('logDate').value;
   const start = $('logStart').value;
   const end = $('logEnd').value;
-  const raw = $('logMin').value;
+  const hasDur = $('logDur-h').value !== '' || $('logDur-m').value !== '';
   if (!date) { toast('Enter a date'); return; }
   let minutes;
-  if (raw !== '') {
-    minutes = Math.max(0, Math.floor(Number(raw)));
+  if (hasDur) {
+    minutes = readDur('logDur');
   } else {
     const span = spanMinutes(start, end);
     if (span === null) { toast('Enter billable minutes, or a start and end time'); return; }
     minutes = Math.max(0, span - (Number(S.settings.lunch) || 0));
   }
   S.log.push({ date, minutes, start: start || '', end: end || '' });
-  $('logMin').value = '';
+  writeDur('logDur', 0);
   $('logEnd').value = '';
   save(); renderLog();
   toast('Day saved');
@@ -414,6 +427,7 @@ $('eraseBtn').addEventListener('click', () => {
 
 function applyAll(){
   SETTING_IDS.forEach(id => { $(id).value = S.settings[id]; });
+DUR_IDS.forEach(id => writeDur(id, S.settings[id]));
   applyTheme();
   updateClock();
   updateUnits();
@@ -427,6 +441,12 @@ SETTING_IDS.forEach(id => $(id).addEventListener('input', () => {
   updateClock();
   updateUnits();
 }));
+DUR_IDS.forEach(id => [id + '-h', id + '-m'].forEach(fid => $(fid).addEventListener('input', () => {
+  S.settings[id] = String(readDur(id));
+  save();
+  updateClock();
+  updateUnits();
+})));
 $('logDate').value = todayISO();
 $('logStart').value = S.settings.start || '';
 
