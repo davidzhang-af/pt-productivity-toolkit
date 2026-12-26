@@ -100,6 +100,9 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <div class="result" id="clockOut" aria-live="polite"></div>
 <div class="note" id="clockNote"></div>
 <div class="stat"><div><b id="cProd">n/a</b><span>Productivity this shift</span></div></div>
+<div class="row" style="margin-top:12px">
+<div><label for="goalC">Productivity goal (%)</label><input id="goalC" type="number" min="1" max="200" inputmode="numeric"></div>
+</div>
 <div class="note" style="margin-top:6px">Productivity is billable time divided by paid time (shift length minus unpaid lunch).</div>
 </section>
 
@@ -421,10 +424,14 @@ $('saveLog').addEventListener('click', () => {
   save(); renderLog();
   toast('Day saved');
 });
-$('goal').addEventListener('input', () => {
-  S.settings.goal = $('goal').value;
-  save(); renderLog();
-});
+function setGoal(v){
+  S.settings.goal = v;
+  $('goal').value = v;
+  $('goalC').value = v;
+  save(); updateClock(); renderLog();
+}
+$('goal').addEventListener('input', () => setGoal($('goal').value));
+$('goalC').addEventListener('input', () => setGoal($('goalC').value));
 
 /* Data: export, import, erase */
 $('exportBtn').addEventListener('click', () => {
@@ -473,6 +480,7 @@ DUR_IDS.forEach(id => writeDur(id, S.settings[id]));
   updateUnits();
   renderTimers();
   $('goal').value = S.settings.goal || 85;
+  $('goalC').value = S.settings.goal || 85;
   renderLog();
   showTab(S.tab && $(S.tab) ? S.tab : 'pClock');
 }
