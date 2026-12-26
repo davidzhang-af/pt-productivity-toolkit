@@ -58,6 +58,7 @@ input{width:100%;padding:11px;font:inherit;font-size:1rem;border:1px solid var(-
 .entry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
 .empty{color:var(--muted);font-size:.95rem;padding:10px 0}
 .good{color:var(--accent);font-weight:650}
+.slider{padding:0;border:0;background:transparent;accent-color:var(--accent);height:28px}
 .ref{font-size:.85rem;color:var(--muted);margin-top:14px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.92rem;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
@@ -100,6 +101,10 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <div class="result" id="clockOut" aria-live="polite"></div>
 <div class="note" id="clockNote"></div>
 <div class="stat"><div><b id="cProd">n/a</b><span>Productivity this shift</span></div></div>
+<div style="margin-top:10px">
+<label for="prodSlider">Drag to set productivity (changes billable time)</label>
+<input class="slider" id="prodSlider" type="range" min="0" max="150" step="1" value="0" aria-label="Productivity percent">
+</div>
 <div class="row" style="margin-top:12px">
 <div><label for="goalC">Productivity goal (%)</label><input id="goalC" type="number" min="1" max="200" inputmode="numeric"></div>
 </div>
@@ -264,6 +269,7 @@ function updateClock(){
   const prod = paid ? Math.round(b / paid * 100) : null;
   $('cProd').textContent = prod === null ? 'n/a' : prod + '%';
   $('cProd').className = prod !== null && prod >= goal ? 'good' : '';
+  if (prod !== null) $('prodSlider').value = prod;
   note.textContent = c > b
     ? 'Concurrent minutes are more than billable minutes. Check the numbers.'
     : therapy + ' clock minutes for therapy plus ' + l + ' unpaid lunch minutes.';
@@ -431,6 +437,13 @@ function setGoal(v){
   save(); updateClock(); renderLog();
 }
 $('goal').addEventListener('input', () => setGoal($('goal').value));
+$('prodSlider').addEventListener('input', () => {
+  const paid = Math.max(0, (Number(S.settings.shift) || 0) - (Number(S.settings.lunch) || 0));
+  const mins = Math.round(paid * Number($('prodSlider').value) / 100);
+  S.settings.billable = String(mins);
+  writeDur('billable', mins);
+  save(); updateConvs(); updateClock();
+});
 $('goalC').addEventListener('input', () => setGoal($('goalC').value));
 
 /* Data: export, import, erase */
