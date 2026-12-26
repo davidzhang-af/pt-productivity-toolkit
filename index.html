@@ -95,8 +95,12 @@ button:focus-visible,input:focus-visible,.tab:focus-visible,.seg button:focus-vi
 <div class="dur"><input id="lunch-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Unpaid lunch hours"><span>hr</span><input id="lunch-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Unpaid lunch minutes"><span>min</span></div>
 <label for="concurrent-h">Concurrent therapy (overlap that saves clock time)</label>
 <div class="dur"><input id="concurrent-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Concurrent therapy (overlap that saves clock time) hours"><span>hr</span><input id="concurrent-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Concurrent therapy (overlap that saves clock time) minutes"><span>min</span></div>
+<label for="shift-h">Paid shift length</label>
+<div class="dur"><input id="shift-h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Paid shift length hours"><span>hr</span><input id="shift-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Paid shift length minutes"><span>min</span></div>
 <div class="result" id="clockOut" aria-live="polite"></div>
 <div class="note" id="clockNote"></div>
+<div class="stat"><div><b id="cProd">n/a</b><span>Productivity this shift</span></div></div>
+<div class="note" style="margin-top:6px">Productivity is billable time divided by paid time (shift length minus unpaid lunch).</div>
 </section>
 
 <section class="panel" id="pUnits">
@@ -167,7 +171,7 @@ const KEY = 'pt-toolkit-v2';
 const OLD_LOG_KEY = 'pt-productivity-log-v1';
 const DEFAULTS = {
   theme: 'system', tab: 'pClock', nextId: 1,
-  settings: { start: '08:00', billable: '420', lunch: '30', concurrent: '0', timed: '60' },
+  settings: { start: '08:00', billable: '420', lunch: '30', concurrent: '0', timed: '60', shift: '510', goal: '85' },
   log: [], timers: []
 };
 const $ = id => document.getElementById(id);
@@ -230,7 +234,7 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
 
 /* Clock out */
 const SETTING_IDS = ['start'];
-const DUR_IDS = ['billable', 'lunch', 'concurrent', 'timed'];
+const DUR_IDS = ['billable', 'lunch', 'concurrent', 'timed', 'shift'];
 function readDur(id){
   return (Number($(id + '-h').value) || 0) * 60 + (Number($(id + '-m').value) || 0);
 }
@@ -252,6 +256,11 @@ function updateClock(){
   d.setHours(h, m, 0, 0);
   d.setMinutes(d.getMinutes() + therapy + l);
   out.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const paid = Math.max(0, (Number(S.settings.shift) || 0) - l);
+  const goal = Number(S.settings.goal) || 85;
+  const prod = paid ? Math.round(b / paid * 100) : null;
+  $('cProd').textContent = prod === null ? 'n/a' : prod + '%';
+  $('cProd').className = prod !== null && prod >= goal ? 'good' : '';
   note.textContent = c > b
     ? 'Concurrent minutes are more than billable minutes. Check the numbers.'
     : therapy + ' clock minutes for therapy plus ' + l + ' unpaid lunch minutes.';
@@ -454,6 +463,8 @@ $('eraseBtn').addEventListener('click', () => {
 });
 
 function applyAll(){
+  if (!S.settings.shift) S.settings.shift = '510';
+  if (!S.settings.goal) S.settings.goal = '85';
   SETTING_IDS.forEach(id => { $(id).value = S.settings[id]; });
 DUR_IDS.forEach(id => writeDur(id, S.settings[id]));
   applyTheme();
