@@ -448,11 +448,12 @@ function renderSync(){
   $('connectBtn').textContent = known || syncError ? 'Sign in again' : 'Connect';
   $('syncBtn').hidden = !on; $('syncBtn').disabled = sending;
   $('disconnectBtn').hidden = !known;
-  $('syncState').className = syncError || refused || (known && !on) ? 'warn' : '';
+  $('syncState').className = syncError || refused || (known && !on && n) ? 'warn' : '';
   $('syncState').textContent = !T.sync ? 'Off for this type of work.'
     : sending ? 'Sending...'
     : syncError ? syncError + ' ' + plural(n, 'record') + ' waiting on this phone.'
-    : known && !on ? 'Your sign in ended. ' + plural(n, 'record') + ' waiting on this phone.'
+    : known && !on && !n ? 'Everything is saved to A-Frame One. Sign in again to send new hours.'
+    : known && !on ? 'Sign in again to send your hours. ' + plural(n, 'record') + ' waiting on this phone.'
     : !on ? 'Not connected.'
     : refused ? plural(n, 'record') + ' not accepted: ' + refused
     : n ? plural(n, 'record') + ' waiting to send.' : 'Connected. Everything is saved to A-Frame One.';
