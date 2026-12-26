@@ -349,6 +349,7 @@ function pctOf(e){
   return p ? Math.round(e.minutes / p * 100) : null;
 }
 function renderLog(){
+  updateConvs();
   const list = $('logList');
   list.textContent = '';
   S.log.sort((a, b) => b.date.localeCompare(a.date));
@@ -493,6 +494,24 @@ $('logStart').value = S.settings.start || '';
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 $('storeNote').textContent = 'Saved on this device only.';
 
+/* Live conversion under each hours and minutes box */
+function updateConvs(){
+  document.querySelectorAll('.conv').forEach(c => {
+    const id = c.dataset.for;
+    const mins = readDur(id);
+    const hh = Math.floor(mins / 60), mm = mins % 60;
+    c.textContent = mins === 0 ? 'Enter hours and minutes' : hh + ' hr ' + mm + ' min = ' + mins + ' min total';
+  });
+}
+document.querySelectorAll('.dur').forEach(d => {
+  const id = d.querySelector('input').id.replace(/-h$/, '');
+  const c = document.createElement('div');
+  c.className = 'note conv';
+  c.dataset.for = id;
+  d.after(c);
+  d.querySelectorAll('input').forEach(i => i.addEventListener('input', updateConvs));
+});
+updateConvs();
 applyAll();
 </script>
 <script>
