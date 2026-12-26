@@ -69,7 +69,7 @@ summary::after{content:"+";font-size:1.4rem;color:var(--muted)}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .seg [aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 nav{position:fixed;inset:auto 0 0;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav div{max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav div{max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
 nav button{background:none;border:0;border-top:3px solid transparent;color:var(--muted);font:600 .76rem/1.2 inherit;font-family:inherit;padding:8px 2px 9px;min-height:62px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
@@ -77,6 +77,17 @@ nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
 .toast button{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;min-height:44px;padding:0 12px;cursor:pointer}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 @media (max-width:330px){.two{grid-template-columns:1fr}.big{font-size:2.5rem}}
+.bar{height:10px;border-radius:5px;background:var(--field);border:1px solid var(--line);overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;width:0;background:var(--good)}
+.split{margin-top:6px;font-size:.95rem;font-variant-numeric:tabular-nums}
+.go{width:100%;min-height:58px;font-size:1.1rem}
+.tight{padding:6px 16px}
+#shiftBox[open],#handBox[open]{padding-bottom:10px}
+small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
+#timers .item:first-child{border-top:0;padding-top:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);min-height:52px}
+#visits .row:first-child{margin-top:12px}
+.x{background:none;border:0;color:var(--muted);font:inherit;min-width:44px;min-height:44px;margin-right:-12px;font-size:1.4rem;cursor:pointer}
 </style>
 </head>
 <body>
@@ -87,12 +98,14 @@ nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
 </header>
 
 <main>
-<section class="panel on" id="pClock">
+<section class="panel on" id="pToday">
 <div class="card">
-<h2>Clock out by</h2>
+<h2 id="todayTitle">Clock out by</h2>
 <div class="big" id="clockOut"></div>
 <p class="note" id="clockNote" aria-live="polite"></p>
-<div class="field">
+<div class="bar" id="bar" role="progressbar" aria-label="Billable time done" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+<p id="progress" class="split"></p>
+<div class="field" id="goalField">
 <div class="lab"><label for="goal">Productivity target</label><output class="pct" id="goalOut" for="goal"></output></div>
 <div class="slide">
 <button class="btn ghost" id="goalDown" type="button" aria-label="Lower target by 1 percent">−</button>
@@ -100,61 +113,44 @@ nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
 <button class="btn ghost" id="goalUp" type="button" aria-label="Raise target by 1 percent">+</button>
 </div>
 </div>
+<button class="btn ghost wide" id="editToday" type="button">Edit today</button>
 </div>
+
 <div class="card">
-<div class="field" style="margin-top:0"><div class="lab"><label for="start">Shift start</label></div><input id="start" type="time"></div>
-<div data-dur="billable" data-label="Billable time"></div>
-<div data-dur="lunch" data-label="Unpaid lunch"></div>
-<details id="concBox"><summary>Concurrent therapy</summary>
-<p class="note">If billable time counts two patients treated at once, enter the overlap. The app will never suggest leaving before the hands on work can be done.</p>
-<div data-dur="concurrent" data-label="Overlap"></div>
+<button class="btn go" id="startVisit" type="button">Start visit</button>
+<div id="timers"></div>
+<div id="visits"></div>
+<details id="handBox"><summary>Add a visit without a timer</summary>
+<form id="handForm">
+<div data-dur="timed" data-label="Timed minutes"></div>
+<p id="unitNote" class="note" style="margin-top:10px" aria-live="polite"></p>
+<button class="btn wide" id="addHand" type="submit">Add visit</button>
+</form>
 </details>
 </div>
-<div class="card">
-<h3>Leaving at a set time?</h3>
-<p class="note">See what your productivity would be.</p>
-<div class="field"><div class="lab"><label for="leave">Leave at</label></div><input id="leave" type="time"></div>
+
+<div class="card tight">
+<details id="shiftBox"><summary><span>My shift<small id="shiftSum"></small></span></summary>
+<div class="field"><div class="lab"><label for="start">Shift start</label></div><input id="start" type="time"></div>
+<div data-dur="billable" data-label="Billable time planned"></div>
+<div data-dur="lunch" data-label="Unpaid lunch"></div>
+<div data-dur="concurrent" data-label="Overlap from treating two at once"></div>
+<div class="field"><div class="lab"><label for="leave">What if I leave at</label></div><input id="leave" type="time"></div>
 <p id="leaveOut" style="margin-top:12px" aria-live="polite"></p>
-<button class="btn wide" id="clockToLog" type="button">Fill in today's log</button>
+</details>
 </div>
-</section>
-
-<section class="panel" id="pUnits">
-<div class="card">
-<h2>8 minute rule</h2>
-<p class="note">Enter one patient's total timed code minutes for the day.</p>
-<div data-dur="timed" data-label="Timed minutes"></div>
-<div class="big" id="units" style="margin-top:16px" aria-live="polite"></div>
-<p class="note" id="unitNote"></p>
-<button class="btn wide" id="unitsToLog" type="button">Add visit to today's log</button>
-</div>
-<div class="card">
-<h3>Unit chart</h3>
-<table><thead><tr><th>Timed minutes</th><th>Units</th></tr></thead><tbody id="chart"></tbody></table>
-<p class="note" style="margin-top:10px">Medicare method. Other payers may count each code separately, so follow your payer's rules.</p>
-</div>
-</section>
-
-<section class="panel" id="pTimers">
-<div class="card">
-<h2>Visit timers</h2>
-<p class="note">Use a room or slot number. Don't enter patient names.</p>
-<form id="timerForm"><div class="field"><div class="lab"><label for="tname">Label</label></div><input id="tname" type="text" placeholder="Room 2" maxlength="40" autocomplete="off"></div>
-<button class="btn wide" type="submit">Add and start timer</button></form>
-</div>
-<div class="card" id="timers"></div>
+<button class="btn wide" id="finish" type="button" style="margin:0 0 12px">Finish day now</button>
 </section>
 
 <section class="panel" id="pLog">
 <div class="card">
 <div class="stats">
-<div><b id="stWeekPct"></b><span>Productivity, last 7 days</span></div>
-<div><b id="stWeekMin"></b><span>Billable, last 7 days</span></div>
-<div><b id="stAllPct"></b><span>Productivity, all days</span></div>
-<div><b id="stDays"></b><span>Days logged</span></div>
+<div><b id="stWeekPct"></b><span>Last 7 days</span></div>
+<div><b id="stAllPct"></b><span>All days</span></div>
 </div>
 </div>
-<div class="card">
+<button class="btn ghost wide" id="addDay" type="button" style="margin:0 0 12px">Add a past day</button>
+<div class="card" id="logForm" hidden>
 <h2 id="logTitle">Log a day</h2>
 <div class="field"><div class="lab"><label for="logDate">Date</label></div><input id="logDate" type="date"></div>
 <div class="two">
@@ -165,19 +161,12 @@ nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
 <div data-dur="logBill" data-label="Billable time"></div>
 <p id="logPreview" class="note" style="margin-top:12px" aria-live="polite"></p>
 <button class="btn wide" id="saveLog" type="button">Save day</button>
+<button class="btn ghost wide" id="cancelLog" type="button" style="margin-top:8px">Cancel</button>
 </div>
 <div class="card" id="logList"></div>
 </section>
 
 <section class="panel" id="pMore">
-<div class="card">
-<h2>Appearance</h2>
-<div class="seg" role="group" aria-label="Theme">
-<button class="btn ghost" type="button" data-theme-set="system">Auto</button>
-<button class="btn ghost" type="button" data-theme-set="light">Light</button>
-<button class="btn ghost" type="button" data-theme-set="dark">Dark</button>
-</div>
-</div>
 <div class="card">
 <h2>Backup</h2>
 <p class="note">Everything saves automatically, but only on this phone. Export a backup before you switch phones or uninstall, then import it on the new phone.</p>
@@ -190,7 +179,8 @@ nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
 <input id="importFile" type="file" accept="application/json,.json" aria-label="Backup file" hidden>
 </div>
 <div class="card">
-<h2>App version</h2>
+<h2>About</h2>
+<p class="note">Units use the Medicare 8 minute rule on each visit: 8 to 22 min is 1 unit, then 1 more for every 15 min. Other payers may count each code separately. Don't enter patient names.</p>
 <p class="note">Version <span id="ver"></span></p>
 <div class="actions"><button class="btn ghost" id="updateBtn" type="button">Get latest version</button></div>
 </div>
@@ -206,19 +196,17 @@ nav [aria-current="page"]{color:var(--text);border-top-color:var(--brand)}
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="undoBtn" type="button">Undo</button></div>
 
 <nav aria-label="Sections"><div>
-<button type="button" data-tab="pClock"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Clock out</button>
-<button type="button" data-tab="pUnits"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></svg>Units</button>
-<button type="button" data-tab="pTimers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14V10M10 3h4"/></svg>Timers</button>
+<button type="button" data-tab="pToday"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
 <button type="button" data-tab="pLog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Daily log</button>
 <button type="button" data-tab="pMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</button>
 </div></nav>
 
 <script>
-const VERSION = '2.0';
+const VERSION = '3.0';
 const KEY = 'pt-toolkit-v2';            // unchanged so existing data loads
 const OLD_LOG_KEY = 'pt-productivity-log-v1';
 const DEFAULTS = {
-  theme: 'system', tab: 'pClock', nextId: 1, lastBackup: '',
+  theme: 'system', tab: 'pToday', nextId: 1, lastBackup: '',
   settings: { start: '08:00', billable: 420, lunch: 30, concurrent: 0, timed: 0, goal: 85, leave: '' },
   log: [], timers: []
 };
@@ -261,7 +249,7 @@ function clean(raw){                    // accepts any earlier version or a back
   if (!raw || typeof raw !== 'object') return s;
   const r = raw.settings || {};
   if (['system', 'light', 'dark'].includes(raw.theme)) s.theme = raw.theme;
-  s.tab = raw.tab === 'pData' ? 'pMore' : ['pClock', 'pUnits', 'pTimers', 'pLog', 'pMore'].includes(raw.tab) ? raw.tab : 'pClock';
+  s.tab = raw.tab === 'pData' ? 'pMore' : ['pLog', 'pMore'].includes(raw.tab) ? raw.tab : 'pToday';
   s.lastBackup = isDate(raw.lastBackup) ? raw.lastBackup : '';
   if (isTime(r.start)) s.settings.start = r.start;
   if (isTime(r.leave)) s.settings.leave = r.leave;
@@ -269,7 +257,8 @@ function clean(raw){                    // accepts any earlier version or a back
   if (int(r.goal)) s.settings.goal = Math.min(130, Math.max(50, int(r.goal)));
   (Array.isArray(raw.log) ? raw.log : []).forEach(e => {
     if (!e || !isDate(e.date)) return;
-    const n = { date: e.date, minutes: int(e.minutes), units: int(e.units), start: isTime(e.start) ? e.start : '', end: isTime(e.end) ? e.end : '', lunch: s.settings.lunch, check: !!e.check };
+    const n = { date: e.date, minutes: int(e.minutes), units: int(e.units), start: isTime(e.start) ? e.start : '', end: isTime(e.end) ? e.end : '', lunch: s.settings.lunch, check: !!e.check, visits: [] };
+    (Array.isArray(e.visits) ? e.visits : []).forEach(v => { if (v && int(v.minutes)) n.visits.push({ label: String(v.label || 'Visit').slice(0, 40), minutes: int(v.minutes) }); });
     const span = spanMinutes(n.start, n.end);
     if (e.lunch !== undefined) n.lunch = int(e.lunch);
     else {
@@ -346,12 +335,10 @@ function applyTheme(){
   document.documentElement.dataset.theme = on ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]').content = on ? '#161616' : '#f4f4f3';
   $('themeBtn').textContent = on ? 'Light mode' : 'Dark mode';
-  document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeSet === S.theme)));
 }
 function setTheme(t){ S.theme = t; save(); applyTheme(); }
 dark.addEventListener('change', applyTheme);
 $('themeBtn').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeSet)));
 function showTab(id, stay){
   document.querySelectorAll('[data-tab]').forEach(t => t.dataset.tab === id ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === id));
@@ -360,105 +347,142 @@ function showTab(id, stay){
 }
 document.querySelectorAll('[data-tab]').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
-/* ---------- Clock out ---------- */
-function clockResult(){
-  const c = S.settings;
-  if (!c.start || !c.billable) return null;
-  const p = planShift(c.billable, c.goal, c.concurrent);
-  const out = toMin(c.start) + p.paid + c.lunch;
-  return Object.assign(p, { out: toTime(out), next: out >= 1440 });
+/* ---------- Today: one record that visits, clock out and log all share ---------- */
+const nowTime = () => { const d = new Date(); return toTime(d.getHours() * 60 + d.getMinutes()); };
+const entryFor = day => S.log.find(e => e.date === day) || null;
+function workDay(){                     // a night shift still belongs to the day it started
+  const y = entryFor(isoDay(-1));
+  return S.settings.start >= '15:00' && nowTime() < '12:00' && !(y && y.end) ? isoDay(-1) : isoDay();
 }
-function renderClock(){
-  const c = S.settings, r = clockResult();
+const current = () => entryFor(workDay());
+function clockResult(){
+  const c = S.settings, e = current(), bill = Math.max(c.billable, e ? e.minutes : 0);
+  if (!c.start || !bill) return null;
+  const p = planShift(bill, c.goal, c.concurrent), out = toMin(c.start) + p.paid + c.lunch;
+  return Object.assign(p, { bill, out: toTime(out), next: out >= 1440 });
+}
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+function renderToday(){
+  const c = S.settings, r = clockResult(), e = current(), done = e ? e.minutes : 0, over = !!(e && e.end), pct = over ? pctOf(e) : null;
   $('goal').value = c.goal;
   $('goalOut').textContent = c.goal + '%';
-  $('clockOut').textContent = r ? clockText(r.out) : 'Not set';
-  if (!r) $('clockNote').textContent = c.start ? 'Enter your billable time below.' : 'Enter your shift start below.';
-  else if (r.limited) $('clockNote').textContent = 'Hands on time alone takes ' + hm(r.handsOn) + ', so ' + c.goal + '% is not reachable. This is the earliest you could finish' + (r.next ? ', the next day.' : '.');
-  else $('clockNote').textContent = 'That is ' + hm(r.paid) + ' paid' + (c.lunch ? ' plus ' + hm(c.lunch) + ' lunch' : '') + (r.next ? ', ending the next day' : '') + '. You have ' + hm(r.paid - r.handsOn) + ' for notes and other nonbillable time.';
-  const out = $('leaveOut'), span = spanMinutes(c.start, c.leave);
-  out.className = '';
-  if (span === null) out.textContent = '';
-  else {
-    const paid = span - c.lunch;
-    if (paid <= 0) out.textContent = 'That is not long enough to cover lunch.';
-    else {
-      const pct = Math.round(c.billable / paid * 100), need = Math.ceil(paid * c.goal / 100) - c.billable;
-      out.textContent = need > 0 ? pct + '% productivity. You need ' + hm(need) + ' more billable time to reach ' + c.goal + '%.' : pct + '% productivity. That meets your ' + c.goal + '% target.';
-      out.className = need > 0 ? 'warn' : 'good';
-    }
+  $('goalField').hidden = over;
+  $('editToday').hidden = !over;
+  $('finish').hidden = over;
+  $('todayTitle').textContent = over ? 'Day finished' : 'Clock out by';
+  if (over) {
+    $('clockOut').textContent = pct === null ? clockText(e.end) : pct + '%';
+    $('clockNote').textContent = (e.start ? clockText(e.start) + ' to ' : 'Ended ') + clockText(e.end) + '. Saved in your log.';
+  } else {
+    $('clockOut').textContent = r ? clockText(r.out) : 'Not set';
+    $('clockNote').textContent = !r ? 'Open My shift below and fill in your start and planned billable time.'
+      : r.limited ? 'Hands on time takes ' + hm(r.handsOn) + ', so ' + c.goal + '% is not reachable. This is the earliest you could finish.'
+      : 'Leaves ' + hm(r.paid - r.handsOn) + ' for notes and other nonbillable time' + (r.next ? '. Ends the next day.' : '.');
   }
+  const plan = c.billable, share = plan ? Math.min(100, Math.round(done / plan * 100)) : 0;
+  $('bar').hidden = over || !plan;
+  $('bar').firstElementChild.style.width = share + '%';
+  $('bar').setAttribute('aria-valuenow', share);
+  $('progress').textContent = (over || !plan ? hm(done) + ' billable' : done >= plan ? hm(done) + ' billable, plan met' : hm(done) + ' of ' + hm(plan) + ' billable') + (e && e.units ? ', ' + plural(e.units, 'unit') : '');
+  $('shiftSum').textContent = (c.start ? clockText(c.start) + ' start' : 'No start time') + ', ' + hm(c.billable) + ' planned, ' + (c.lunch ? hm(c.lunch) + ' lunch' : 'no lunch');
+  renderLeave(r ? r.bill : c.billable);
+  const box = $('visits');
+  box.textContent = '';
+  (e ? e.visits : []).forEach((v, i) => {
+    const row = el('div', 'row');
+    const x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + v.label);
+    x.addEventListener('click', () => change(() => {
+      e.visits.splice(i, 1);
+      e.minutes = Math.max(0, e.minutes - v.minutes);
+      e.units = Math.max(0, e.units - unitsFor(v.minutes));
+      if (!e.minutes && !e.visits.length && !e.end) S.log.splice(S.log.indexOf(e), 1);
+    }, v.label + ' removed'));
+    row.append(el('span', '', v.label), el('span', 'note', v.minutes + ' min, ' + plural(unitsFor(v.minutes), 'unit')), x);
+    row.children[1].style.marginLeft = 'auto';
+    box.append(row);
+  });
 }
-function setGoal(v){ S.settings.goal = Math.min(130, Math.max(50, int(v))); save(); renderClock(); renderLog(); }
+function renderLeave(bill){
+  const c = S.settings, out = $('leaveOut'), span = spanMinutes(c.start, c.leave);
+  out.className = '';
+  if (span === null) { out.textContent = ''; return; }
+  const paid = span - c.lunch;
+  if (paid <= 0) { out.textContent = 'That is not long enough to cover lunch.'; return; }
+  const need = Math.ceil(paid * c.goal / 100) - bill;
+  out.textContent = Math.round(bill / paid * 100) + '% productivity. ' + (need > 0 ? 'You need ' + hm(need) + ' more billable time to reach ' + c.goal + '%.' : 'That meets your ' + c.goal + '% target.');
+  out.className = need > 0 ? 'warn' : 'good';
+}
+function setGoal(v){ S.settings.goal = Math.min(130, Math.max(50, int(v))); save(); renderToday(); renderLog(); }
 $('goal').addEventListener('input', () => setGoal($('goal').value));
 $('goalDown').addEventListener('click', () => setGoal(S.settings.goal - 1));
 $('goalUp').addEventListener('click', () => setGoal(S.settings.goal + 1));
-['start', 'leave'].forEach(id => $(id).addEventListener('input', () => { S.settings[id] = $(id).value; save(); renderClock(); }));
-['billable', 'lunch', 'concurrent'].forEach(id => { durChange[id] = m => { S.settings[id] = m; save(); renderClock(); }; });
-$('clockToLog').addEventListener('click', () => {
-  const c = S.settings, r = clockResult();
-  openDay(isoDay());
-  $('logStart').value = c.start;
-  $('logEnd').value = c.leave || (r ? r.out : '');
-  writeDur('logLunch', c.lunch);
-  writeDur('logBill', c.billable);
-  preview();
-  showTab('pLog');
-  $('logTitle').scrollIntoView({ block: 'start' });
-  toast('Check the times, then save the day');
-});
-
-/* ---------- Units ---------- */
-for (let u = 0; u <= 8; u++) {
-  const tr = el('tr');
-  tr.append(el('td', '', u ? (u * 15 - 7) + ' to ' + (u * 15 + 7) : '0 to 7'), el('td', '', String(u)));
-  $('chart').append(tr);
+function setShift(k, v){                // start and lunch are typed once and shared with today's record
+  S.settings[k] = v;
+  const e = current();
+  if (e && !e.end && (k === 'start' || k === 'lunch')) e[k] = v;
+  save(); renderToday(); renderLog();
 }
-function renderUnits(){
+['start', 'leave'].forEach(id => $(id).addEventListener('input', () => setShift(id, $(id).value)));
+['billable', 'lunch', 'concurrent'].forEach(id => { durChange[id] = m => setShift(id, m); });
+
+/* ---------- Visits ---------- */
+function addVisit(minutes, label){
+  let e = current();
+  if (!e) { e = { date: workDay(), minutes: 0, units: 0, start: S.settings.start, end: '', lunch: S.settings.lunch, check: false, visits: [] }; S.log.push(e); }
+  const u = unitsFor(minutes);
+  e.visits.push({ label, minutes });
+  e.minutes += minutes; e.units += u;
+  return label + ' added: ' + minutes + ' min, ' + plural(u, 'unit');
+}
+function nextLabel(){
+  const e = current(), used = (e ? e.visits : []).concat(S.timers).map(v => v.label);
+  let n = 1;
+  while (used.includes('Visit ' + n)) n++;
+  return 'Visit ' + n;
+}
+function renderHand(){
   const m = S.settings.timed, u = unitsFor(m), next = (u + 1) * 15 - 7;
-  $('units').textContent = u + (u === 1 ? ' unit' : ' units');
-  $('unitNote').textContent = 'The next unit starts at ' + next + ' min, ' + (next - m) + ' min from here.';
-  $('unitsToLog').disabled = !m;
+  $('unitNote').textContent = m ? plural(u, 'unit') + '. ' + (next - m) + ' more min for the next one.' : 'Units show here as you type.';
+  $('addHand').disabled = !m;
 }
-durChange.timed = m => { S.settings.timed = m; save(); renderUnits(); };
-function addVisit(minutes){
-  const day = isoDay();
-  let e = S.log.find(x => x.date === day);
-  if (!e) { e = { date: day, minutes: 0, units: 0, start: S.settings.start, end: '', lunch: S.settings.lunch, check: false }; S.log.push(e); }
-  e.minutes += minutes; e.units += unitsFor(minutes);
-  return 'Added ' + minutes + ' min, ' + unitsFor(minutes) + (unitsFor(minutes) === 1 ? ' unit' : ' units') + ' to today';
-}
-$('unitsToLog').addEventListener('click', () => {
-  const before = JSON.stringify(S), msg = addVisit(S.settings.timed);
-  S.settings.timed = 0;
-  save(); renderAll(); toast(msg, before);
+durChange.timed = m => { S.settings.timed = m; save(); renderHand(); };
+$('handForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const m = S.settings.timed;
+  if (m) change(() => { S.settings.timed = 0; return addVisit(m, nextLabel()); });
 });
-
-/* ---------- Timers ---------- */
 const elapsed = t => t.elapsed + (t.running ? Math.max(0, Date.now() - t.startedAt) : 0);
 function stopwatch(ms){ const s = Math.floor(ms / 1000), p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60); }
-function timerInfo(t){ const m = Math.floor(elapsed(t) / 60000), u = unitsFor(m); return m + ' min, ' + u + (u === 1 ? ' unit' : ' units'); }
+const timerInfo = t => plural(unitsFor(elapsed(t) / 60000), 'unit');
 function change(fn, msg){ const before = JSON.stringify(S); const m = fn(); save(); renderAll(); if (msg || m) toast(msg || m, before); }
+const openTimers = new Set();
+function finishTimer(t){
+  const m = Math.floor(elapsed(t) / 60000);
+  S.timers.splice(S.timers.indexOf(t), 1);
+  return m ? addVisit(m, t.label) : t.label + ' was under 1 minute, so it was not added';
+}
 function renderTimers(){
   const box = $('timers');
   box.textContent = '';
-  if (!S.timers.length) { box.append(el('p', 'note', 'No timers yet. Timers keep counting if you close the app.')); return; }
   S.timers.forEach(t => {
-    const row = el('div', 'item' + (t.running ? ' running' : '')), top = el('div', 'top'), clk = el('span', 'clock', stopwatch(elapsed(t))), info = el('p', 'note', timerInfo(t)), act = el('div', 'actions');
+    const row = el('div', 'item' + (t.running ? ' running' : '')), top = el('div', 'top'), clk = el('span', 'clock', stopwatch(elapsed(t))), name = el('strong', '', t.label), info = el('small', '', timerInfo(t)), act = el('div', 'actions');
     clk.dataset.clock = info.dataset.info = t.id;
-    top.append(el('strong', '', t.label), clk);
+    name.append(info); top.append(name, clk);
     act.append(
-      button(t.running ? 'Pause' : 'Start', 'small', () => change(() => { if (t.running) { t.elapsed = elapsed(t); t.running = false; } else { t.startedAt = Date.now(); t.running = true; } }), (t.running ? 'Pause ' : 'Start ') + t.label),
-      button('+1 min', 'ghost small', () => change(() => { t.elapsed += 60000; }), 'Add 1 minute to ' + t.label),
-      button('+5 min', 'ghost small', () => change(() => { t.elapsed += 300000; }), 'Add 5 minutes to ' + t.label),
-      button('Finish and log', 'ghost small', () => {
-        const m = Math.floor(elapsed(t) / 60000);
-        if (!m) { toast('This timer has less than 1 minute'); return; }
-        change(() => { S.timers.splice(S.timers.indexOf(t), 1); return addVisit(m); });
-      }, 'Finish ' + t.label + ' and add it to today'),
-      button('Remove', 'danger small', () => change(() => { S.timers.splice(S.timers.indexOf(t), 1); }, 'Timer removed'), 'Remove ' + t.label)
-    );
-    row.append(top, info, act);
+      button('Finish visit', 'small', () => change(() => finishTimer(t)), 'Finish ' + t.label),
+      button(t.running ? 'Pause' : 'Resume', 'ghost small', () => change(() => { if (t.running) { t.elapsed = elapsed(t); t.running = false; } else { t.startedAt = Date.now(); t.running = true; } }), (t.running ? 'Pause ' : 'Resume ') + t.label),
+      button('Adjust', 'ghost small', () => { openTimers.has(t.id) ? openTimers.delete(t.id) : openTimers.add(t.id); renderTimers(); }, 'Adjust ' + t.label));
+    row.append(top, act);
+    if (openTimers.has(t.id)) {
+      const more = el('div', 'actions'), nm = el('input');
+      nm.type = 'text'; nm.maxLength = 40; nm.value = t.label; nm.setAttribute('aria-label', 'Room or slot, no patient names'); nm.style.marginTop = '10px';
+      nm.addEventListener('change', () => { t.label = nm.value.trim() || t.label; save(); renderTimers(); });
+      more.append(
+        button('+1 min', 'ghost small', () => change(() => { t.elapsed += 60000; }), 'Add 1 minute to ' + t.label),
+        button('+5 min', 'ghost small', () => change(() => { t.elapsed += 300000; }), 'Add 5 minutes to ' + t.label),
+        button('Discard', 'danger small', () => change(() => { S.timers.splice(S.timers.indexOf(t), 1); }, t.label + ' discarded'), 'Discard ' + t.label));
+      row.append(nm, more);
+    }
     box.append(row);
   });
 }
@@ -470,13 +494,26 @@ setInterval(() => {
     if (i) i.textContent = timerInfo(t);
   });
 }, 1000);
-$('timerForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const id = S.nextId++;
-  S.timers.push({ id, label: $('tname').value.trim() || 'Timer ' + id, elapsed: 0, running: true, startedAt: Date.now() });
-  $('tname').value = '';
+$('startVisit').addEventListener('click', () => {
+  S.timers.unshift({ id: S.nextId++, label: nextLabel(), elapsed: 0, running: true, startedAt: Date.now() });
   save(); renderTimers();
 });
+$('finish').addEventListener('click', () => {
+  const day = workDay(), start = (current() || S.settings).start, end = nowTime(), span = spanMinutes(start, end);
+  if (!current() && !S.timers.some(t => elapsed(t) >= 60000)) {   // nothing logged: confirm billable instead of guessing
+    openDay(day); $('logEnd').value = end; writeDur('logBill', S.settings.billable); preview();
+    showTab('pLog'); toast('No visits today. Check your billable time, then save');
+    return;
+  }
+  const lunch = current() ? current().lunch : S.settings.lunch;
+  if (span !== null && span <= lunch) { toast('It is too soon after your shift start. Check My shift'); return; }
+  change(() => {
+    S.timers.slice().reverse().forEach(finishTimer);
+    current().end = end;
+    return 'Day saved to your log';
+  });
+});
+$('editToday').addEventListener('click', () => { const e = current(); openDay(e.date, e); showTab('pLog'); });
 
 /* ---------- Daily log ---------- */
 function openDay(date, entry){
@@ -486,6 +523,8 @@ function openDay(date, entry){
   $('logEnd').value = editing ? editing.end : '';
   writeDur('logLunch', editing ? editing.lunch : S.settings.lunch);
   writeDur('logBill', editing ? editing.minutes : 0);
+  $('logForm').hidden = false;
+  $('addDay').hidden = true;
   preview();
 }
 function preview(){
@@ -497,6 +536,9 @@ function preview(){
   else if (pct === null) p.textContent = 'Add start and end times to see productivity.';
   else { p.textContent = pct + '% productivity on ' + hm(paidOf(e)) + ' paid.'; if (pct >= S.settings.goal) p.className = 'good'; }
 }
+function closeForm(){ editing = null; $('logForm').hidden = true; $('addDay').hidden = false; }
+$('addDay').addEventListener('click', () => openDay(isoDay(-1)));
+$('cancelLog').addEventListener('click', closeForm);
 $('logDate').addEventListener('change', () => { if ($('logDate').value) openDay($('logDate').value); });
 ['logStart', 'logEnd'].forEach(id => $(id).addEventListener('input', preview));
 durChange.logLunch = durChange.logBill = preview;
@@ -506,10 +548,10 @@ $('saveLog').addEventListener('click', () => {
   if (!minutes) { toast('Enter your billable time'); $('logBill-h').focus(); return; }
   if (paidOf({ start, end, lunch }) === 0) { toast('Check the start, end and lunch times'); return; }
   const before = JSON.stringify(S), was = editing && S.log.includes(editing) ? editing : null;
-  const next = { date, minutes, units: was ? was.units : 0, start, end, lunch, check: false };
+  const next = { date, minutes, units: was ? was.units : 0, start, end, lunch, check: false, visits: was ? was.visits : [] };
   if (was) S.log[S.log.indexOf(was)] = next; else S.log.push(next);
-  editing = next;
-  save(); renderLog(); preview();
+  if (date === workDay()) { if (start) S.settings.start = start; S.settings.lunch = lunch; }
+  save(); renderAll();
   toast(was ? 'Day updated' : 'Day saved', before);
 });
 function sumPct(list){
@@ -523,11 +565,9 @@ function renderLog(){
   const from = isoDay(-6), to = isoDay(), week = S.log.filter(e => e.date >= from && e.date <= to);
   showPct($('stWeekPct'), sumPct(week));
   showPct($('stAllPct'), sumPct(S.log));
-  $('stWeekMin').textContent = hm(week.reduce((n, e) => n + e.minutes, 0));
-  $('stDays').textContent = new Set(S.log.map(e => e.date)).size;
   const box = $('logList');
   box.textContent = '';
-  if (!S.log.length) { box.append(el('p', 'note', 'No days logged yet. Saved days show up here.')); return; }
+  if (!S.log.length) { box.append(el('p', 'note', 'No days yet. Your visits create today\'s entry for you.')); return; }
   S.log.forEach(e => {
     const row = el('div', 'item'), top = el('div', 'top'), pct = pctOf(e), act = el('div', 'actions');
     top.append(el('strong', '', dateText(e.date)), el('strong', pct !== null && !e.check && pct >= S.settings.goal ? 'good' : '', pct === null ? '' : pct + '%'));
@@ -597,16 +637,13 @@ function renderAll(){
   const c = S.settings;
   $('start').value = c.start; $('leave').value = c.leave;
   ['billable', 'lunch', 'concurrent', 'timed'].forEach(k => writeDur(k, c[k]));
-  if (c.concurrent) $('concBox').open = true;
-  applyTheme(); renderClock(); renderUnits(); renderTimers(); renderLog(); renderMore();
-  openDay($('logDate').value || isoDay());
+  applyTheme(); renderToday(); renderHand(); renderTimers(); renderLog(); renderMore(); closeForm();
   showTab(S.tab, true);
 }
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || isoDay() === knownToday) return;   // app left open overnight
-  if ($('logDate').value === knownToday) openDay(isoDay());
+document.addEventListener('visibilitychange', () => {   // app left open overnight
+  if (document.hidden || isoDay() === knownToday) return;
   knownToday = isoDay();
-  renderLog();
+  renderToday(); renderLog();
 });
 $('ver').textContent = VERSION;
 renderAll();
