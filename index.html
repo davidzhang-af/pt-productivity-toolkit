@@ -45,7 +45,10 @@ p{margin:0}
 .lab output{font-variant-numeric:tabular-nums;white-space:nowrap}
 input{font:inherit;color:var(--text)}
 input[type=number],input[type=time],input[type=date],input[type=text]{width:100%;min-width:0;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
-.dur{display:grid;grid-template-columns:1fr auto 1fr auto;align-items:center;gap:8px;color:var(--muted)}
+#dayFields .dur{grid-template-columns:1fr}
+#dayFields .dur span{display:none}
+.conv{display:block;color:var(--muted);font-size:.88rem;margin-top:4px;min-height:1.3em}
+.dur{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;color:var(--muted)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .btn{min-height:46px;padding:10px 16px;font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--on-ink);cursor:pointer}
 .btn.ghost{background:transparent;color:var(--text);border-color:var(--line)}
@@ -139,6 +142,10 @@ input::-webkit-date-and-time-value{text-align:left}
 <p class="note" id="clockNote" aria-live="polite"></p>
 <div class="bar" id="bar" role="progressbar" aria-label="Billable time done" aria-valuemin="0" aria-valuemax="100"><i></i></div>
 <p id="progress" class="split"></p>
+<div class="two" id="dayFields">
+<div data-dur="billable" data-label="Billable minutes"></div>
+<div class="field"><div class="lab"><label for="start">Shift start</label></div><input id="start" type="time"></div>
+</div>
 <div class="field" id="goalField">
 <div class="lab"><label for="goal">Productivity target</label><output class="pct" id="goalOut" for="goal"></output></div>
 <div class="slide">
@@ -158,7 +165,7 @@ input::-webkit-date-and-time-value{text-align:left}
 <button class="btn ghost small wide" id="allVisits" type="button" hidden style="margin-top:8px"></button>
 <details id="handBox"><summary>Add a visit without a timer</summary>
 <form id="handForm">
-<div data-dur="timed" data-label="Timed minutes"></div>
+<div data-dur="timed" data-label="Visit minutes"></div>
 <p id="unitNote" class="note" style="margin-top:10px" aria-live="polite"></p>
 <button class="btn wide" id="addHand" type="submit">Add visit</button>
 </form>
@@ -166,11 +173,9 @@ input::-webkit-date-and-time-value{text-align:left}
 </div>
 
 <div class="card tight">
-<details id="shiftBox"><summary><span>My shift<small id="shiftSum"></small></span></summary>
-<div class="field"><div class="lab"><label for="start">Shift start</label></div><input id="start" type="time"></div>
-<div data-dur="billable" data-label="Billable time planned"></div>
-<div data-dur="lunch" data-label="Unpaid lunch"></div>
-<div data-dur="concurrent" data-label="Overlap from treating two at once"></div>
+<details id="shiftBox"><summary><span>Lunch and more<small id="shiftSum"></small></span></summary>
+<div data-dur="lunch" data-label="Unpaid lunch minutes"></div>
+<div data-dur="concurrent" data-label="Overlap minutes from treating two at once"></div>
 <div class="field"><div class="lab"><label for="leave">What if I leave at</label></div><input id="leave" type="time"></div>
 <p id="leaveOut" style="margin-top:12px" aria-live="polite"></p>
 </details>
@@ -194,8 +199,8 @@ input::-webkit-date-and-time-value{text-align:left}
 <div class="field"><div class="lab"><label for="logStart">Start</label></div><input id="logStart" type="time"></div>
 <div class="field"><div class="lab"><label for="logEnd">End</label></div><input id="logEnd" type="time"></div>
 </div>
-<div data-dur="logLunch" data-label="Unpaid lunch"></div>
-<div data-dur="logBill" data-label="Billable time"></div>
+<div data-dur="logLunch" data-label="Unpaid lunch minutes"></div>
+<div data-dur="logBill" data-label="Billable minutes"></div>
 <div id="logVisits"></div>
 <p id="logPreview" class="note" style="margin-top:12px" aria-live="polite"></p>
 <button class="btn wide" id="saveLog" type="button">Save day</button>
@@ -253,7 +258,7 @@ input::-webkit-date-and-time-value{text-align:left}
 </div></nav>
 
 <script>
-const VERSION = '3.4';
+const VERSION = '3.5';
 const KEY = 'pt-toolkit-v2';            // unchanged so existing data loads
 const OLD_LOG_KEY = 'pt-productivity-log-v1';
 const DEFAULTS = {
@@ -359,27 +364,20 @@ $('undoBtn').addEventListener('click', () => {
 function el(tag, cls, text){ const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
 function button(text, cls, fn, label){ const b = el('button', 'btn ' + cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; }
 
-/* ---------- Hours and minutes fields ---------- */
+/* ---------- Minutes fields ---------- */
 const durChange = {};
 document.querySelectorAll('[data-dur]').forEach(box => {
   const id = box.dataset.dur, label = box.dataset.label;
   box.className = 'field';
-  box.innerHTML = '<div class="lab"><label for="' + id + '-h">' + label + '</label><output id="' + id + '-t"></output></div>' +
-    '<div class="dur"><input id="' + id + '-h" type="number" min="0" max="24" inputmode="numeric" placeholder="0" aria-label="' + label + ', hours"><span>hr</span>' +
-    '<input id="' + id + '-m" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="' + label + ', minutes"><span>min</span></div>';
-  ['-h', '-m'].forEach(x => {
-    $(id + x).addEventListener('input', () => { total(id); durChange[id](readDur(id)); });
-    $(id + x).addEventListener('focus', e => e.target.select());
-    $(id + x).addEventListener('change', () => { if (int($(id + '-m').value) > 59) writeDur(id, readDur(id)); });
-  });
+  box.innerHTML = '<div class="lab"><label for="' + id + '-m">' + label + '</label></div>' +
+    '<div class="dur"><input id="' + id + '-m" type="number" min="0" max="1440" inputmode="numeric" placeholder="0"><span>min</span></div><small class="conv" id="' + id + '-t"></small>';
+  const inp = $(id + '-m');
+  inp.addEventListener('input', () => { total(id); durChange[id](readDur(id)); });
+  inp.addEventListener('focus', () => inp.select());
 });
-function readDur(id){ return int($(id + '-h').value) * 60 + int($(id + '-m').value); }
-function total(id){ const m = readDur(id); $(id + '-t').textContent = m >= 60 ? m + ' min total' : ''; }
-function writeDur(id, m){
-  $(id + '-h').value = Math.floor(m / 60) || '';
-  $(id + '-m').value = m % 60 || (m ? 0 : '');
-  total(id);
-}
+function readDur(id){ return int($(id + '-m').value); }
+function total(id){ const m = readDur(id); $(id + '-t').textContent = m >= 60 ? '= ' + hm(m) : ''; }
+function writeDur(id, m){ $(id + '-m').value = m || ''; total(id); }
 
 /* ---------- Theme and tabs ---------- */
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -419,7 +417,7 @@ function renderToday(){
   const c = S.settings, r = clockResult(), e = current(), done = e ? e.minutes : 0, over = !!(e && e.end), pct = over ? pctOf(e) : null;
   $('goal').value = c.goal;
   $('goalOut').textContent = c.goal + '%';
-  $('goalField').hidden = over;
+  $('goalField').hidden = $('dayFields').hidden = over;
   $('overActs').hidden = $('startVisit').hidden = $('handBox').hidden = false;
   if (over) $('startVisit').hidden = $('handBox').hidden = true; else $('overActs').hidden = true;
   $('finish').hidden = over;
@@ -429,17 +427,17 @@ function renderToday(){
     $('clockNote').textContent = (e.start ? clockText(e.start) + ' to ' : 'Ended ') + clockText(e.end) + '. Saved in your log.';
   } else {
     $('clockOut').textContent = r ? clockText(r.out) : 'Not set';
-    $('clockNote').textContent = !r ? 'Open My shift below and fill in your start and planned billable time.'
+    $('clockNote').textContent = !r ? 'Enter your billable minutes and shift start.'
       : r.limited ? 'Hands on time takes ' + hm(r.handsOn) + ', so ' + c.goal + '% is not reachable. This is the earliest you could finish.'
       : 'Leaves ' + hm(r.paid - r.handsOn) + ' for notes and other nonbillable time' + (r.next ? '. Ends the next day.' : '.');
   }
-  if (!S.setup && !over) $('clockNote').textContent = 'This is an example. Enter your own times under My shift.';
+  if (!S.setup && !over) $('clockNote').textContent = 'This is an example. Enter your own billable minutes and shift start.';
   const plan = c.billable, share = plan ? Math.min(100, Math.round(done / plan * 100)) : 0;
   $('bar').hidden = over || !plan;
   $('bar').firstElementChild.style.width = share + '%';
   $('bar').setAttribute('aria-valuenow', share);
-  $('progress').textContent = (over || !plan ? hm(done) + ' billable' : done >= plan ? hm(done) + ' billable, plan met' : hm(done) + ' of ' + hm(plan) + ' billable') + (e && e.units ? ', ' + plural(e.units, 'unit') : '');
-  $('shiftSum').textContent = (c.start ? clockText(c.start) + ' start' : 'No start time') + ', ' + hm(c.billable) + ' planned, ' + (c.lunch ? hm(c.lunch) + ' lunch' : 'no lunch');
+  $('progress').textContent = (over || !plan ? done + ' billable min' : done >= plan ? done + ' billable min, plan met' : done + ' of ' + plan + ' billable min') + (e && e.units ? ', ' + plural(e.units, 'unit') : '');
+  $('shiftSum').textContent = c.lunch ? c.lunch + ' min lunch' : 'No lunch';
   renderLeave(r ? r.bill : c.billable);
   const n = e ? e.visits.length : 0;
   listVisits($('visits'), e, change, showAll ? 0 : 3);
@@ -485,7 +483,7 @@ function renderLeave(bill){
   const paid = span - c.lunch;
   if (paid <= 0) { out.textContent = 'That is not long enough to cover lunch.'; return; }
   const need = Math.ceil(paid * c.goal / 100) - bill;
-  out.textContent = Math.round(bill / paid * 100) + '% productivity. ' + (need > 0 ? 'You need ' + hm(need) + ' more billable time to reach ' + c.goal + '%.' : 'That meets your ' + c.goal + '% target.');
+  out.textContent = Math.round(bill / paid * 100) + '% productivity. ' + (need > 0 ? 'You need ' + need + ' more billable min to reach ' + c.goal + '%.' : 'That meets your ' + c.goal + '% target.');
   out.className = need > 0 ? 'warn' : 'good';
 }
 function setGoal(v){ S.settings.goal = Math.min(130, Math.max(50, int(v))); save(); renderToday(); renderLog(); }
@@ -584,7 +582,7 @@ $('finish').addEventListener('click', () => {
     return;
   }
   const lunch = current() ? current().lunch : S.settings.lunch;
-  if (span !== null && span <= lunch) { toast('It is too soon after your shift start. Check My shift'); return; }
+  if (span !== null && span <= lunch) { toast('It is too soon after your shift start. Check your start time'); return; }
   change(() => {
     S.timers.slice().reverse().forEach(finishTimer);
     current().end = end;
@@ -618,7 +616,7 @@ function preview(){
   $('saveLog').textContent = editing ? 'Update day' : 'Save day';
   const e = { start: $('logStart').value, end: $('logEnd').value, lunch: readDur('logLunch'), minutes: readDur('logBill') }, pct = pctOf(e), p = $('logPreview');
   p.className = 'note';
-  if (!e.minutes) p.textContent = 'Enter billable time to see productivity.';
+  if (!e.minutes) p.textContent = 'Enter billable minutes to see productivity.';
   else if (pct === null) p.textContent = 'Add start and end times to see productivity.';
   else { p.textContent = pct + '% productivity on ' + hm(paidOf(e)) + ' paid.'; if (pct >= S.settings.goal) p.className = 'good'; }
 }
@@ -632,7 +630,7 @@ durChange.logLunch = durChange.logBill = preview;
 $('saveLog').addEventListener('click', () => {
   const date = $('logDate').value, minutes = readDur('logBill'), start = $('logStart').value, end = $('logEnd').value, lunch = readDur('logLunch');
   if (!date) { toast('Pick a date'); return; }
-  if (!minutes) { toast('Enter your billable time'); $('logBill-h').focus(); return; }
+  if (!minutes) { toast('Enter your billable minutes'); $('logBill-m').focus(); return; }
   if (paidOf({ start, end, lunch }) === 0) { toast('Check the start, end and lunch times'); return; }
   const before = JSON.stringify(S), was = editing && S.log.includes(editing) ? editing : null;
   const next = { date, minutes, units: was ? was.units : 0, start, end, lunch, check: false, visits: was ? was.visits : [] };
@@ -658,7 +656,7 @@ function renderLog(){
   S.log.forEach(e => {
     const row = el('div', 'item'), top = el('div', 'top'), pct = pctOf(e), act = el('div', 'actions');
     top.append(el('strong', '', dateText(e.date)), el('strong', pct !== null && !e.check && pct >= S.settings.goal ? 'good' : '', pct === null ? '' : pct + '%'));
-    const bits = [hm(e.minutes) + ' billable'];
+    const bits = [e.minutes + ' billable min'];
     if (e.units) bits.push(e.units + (e.units === 1 ? ' unit' : ' units') + ' from visits');
     if (e.start && e.end) bits.push(clockText(e.start) + ' to ' + clockText(e.end));
     row.append(top, el('p', 'note', bits.join(', ')));
@@ -753,7 +751,6 @@ document.addEventListener('visibilitychange', () => {   // app left open overnig
 });
 $('ver').textContent = VERSION;
 renderAll();
-$('shiftBox').open = !S.setup;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 </script>
